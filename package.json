@@ -1,0 +1,14 @@
+{
+  "name": "hemu-snowbound",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "node build.mjs",
+    "test": "node --test",
+    "test:browser": "node browser-check.mjs"
+  },
+  "dependencies": { "three": "0.170.0" },
+  "devDependencies": { "vite": "5.4.21", "esbuild": "0.24.2", "playwright-core": "1.51.1" }
+}

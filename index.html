@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#173554">
+<title>禾木雪境 · 霜龙之歌</title>
+<script id="offline-entry">if(location.protocol==='file:')location.replace('./dist/index.html')</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath d='M20 1L36 20 20 39 4 20Z' fill='%23335c8a' stroke='%23e8cc8e'/%3E%3Cpath d='M20 7V33M9 14L31 26M9 26L31 14' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game" aria-label="禾木雪境，第三人称动作冒险"></canvas>
+<div id="vignette"></div><div id="feedback"></div>
+<div id="worldUI"></div>
+<main id="hud">
+  <header>
+    <section id="status">
+      <div id="portrait"><div class="art portrait"></div><strong id="level">1</strong></div>
+      <div id="stats">
+        <div class="heroName">凌霜<span class="classIcon" data-icon="blade"></span></div>
+        <div class="bar health"><div id="hp"></div><b id="hpText"></b></div>
+        <div class="bar mana"><div id="mp"></div><b id="mpText"></b></div>
+      </div>
+    </section>
+    <div id="compass"><canvas id="bearing" width="800" height="112"></canvas></div>
+    <nav>
+      <button id="sound" class="tool" data-icon="sound" aria-label="切换声音" title="关闭声音"></button>
+      <button id="guide" class="tool" data-icon="book" aria-label="冒险手册" title="冒险手册  H"></button>
+      <button id="settings" class="tool" data-icon="gear" aria-label="游戏设置" title="游戏设置  Esc"></button>
+    </nav>
+    <button id="minimap" aria-label="查看雪境地图" title="雪境地图  M">
+      <canvas id="mini" width="360" height="360"></canvas>
+      <i class="north">N</i><kbd>M</kbd>
+      <span id="place"><i data-icon="pin"></i><b>禾木村</b></span>
+    </button>
+  </header>
+  <button id="quest" title="查看任务地图">
+    <div class="qtitle"><i data-icon="quest"></i><span id="questTitle"></span></div>
+    <div class="qgoal"><span id="questText"></span> <b id="count"></b></div>
+  </button>
+  <div id="boss" hidden><span>凛冬之翼 · 霜魇</span><div><i></i></div></div>
+  <div id="combo" hidden><b>0</b> 连击</div>
+  <div id="message" role="status"></div><div id="unsaved" hidden>浏览器存储不可用，本次进度无法保存</div>
+  <div id="hints">
+    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动</span>
+    <span><kbd>空格</kbd> 跳跃</span>
+    <span><i data-icon="mouse"></i> 拖动视角</span>
+    <button id="more" title="按键说明"><kbd>H</kbd> 操作指南</button>
+  </div>
+  <div id="pad"><div></div></div>
+  <div id="skills"></div>
+</main>
+<div id="overlay" hidden>
+  <section id="panel" role="dialog" aria-modal="true" aria-labelledby="heading">
+    <button id="close" data-icon="close" aria-label="关闭"></button>
+    <h1 id="heading"></h1>
+    <div id="content"></div>
+  </section>
+</div>
+<div id="loading"><div>禾木雪境</div><small>正在踏入雪境…</small></div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
