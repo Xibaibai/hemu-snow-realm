@@ -49,7 +49,7 @@ function contactMap(){
   return maskTexture(data,n,n)
 }
 
-export function snowfields(scene,noise,surfaces){
+export function snowfields(scene,noise,surfaces,destruction=null){
   const snow=new T.MeshStandardMaterial({vertexColors:true,roughness:.81,
     normalMap:surfaces.snow,normalScale:new T.Vector2(.52,.52)})
   const contact=contactMap()
@@ -114,6 +114,7 @@ export function snowfields(scene,noise,surfaces){
     `)
   }
 
+  destruction?.attach(snow)
   // A shared height grid with a one-sample border keeps normals identical
   // across independently culled tiles, including the river banks.
   const tiles=8,steps=72,width=span/tiles,step=width/steps,stride=steps*tiles+3

@@ -422,67 +422,80 @@ function animatedBeast(kind,{model,clips}){
   // Restore the mixer pose before sampling. Additive offsets must never accumulate
   // when a clip is paused or its sampled time does not change.
   const overlays=[]
+  let overlayStrength=1
   function offset(name,x,y,z){
     const bone=joints[name]
     if(!bone)return
     overlays.push([bone,bone.quaternion.clone()])
-    bone.quaternion.multiply(new T.Quaternion().setFromEuler(new T.Euler(x,y,z)))
+    bone.quaternion.multiply(new T.Quaternion().setFromEuler(
+      new T.Euler(x*overlayStrength,y*overlayStrength,z*overlayStrength)))
   }
   let stride=0,movement=0,lastAction='idle',transition=1,lastTime=-1
+  let windDrive=0,hitDrive=0,bodyDrive=0
   let lastWeights={idle:1,run:0,attack:0,hurt:0,dead:0},from={...lastWeights}
   const actionTimes={attack:0,hurt:0,dead:0}
   function update(dt,time,{speed=0,action='idle',phase=0,flash=0,frozen=false,hitElement=null}={}){
     const glow=hitElement==='fire'?0xff8232:hitElement==='storm'?0xc483ff:hitElement==='ice'?0x68ddff:0xffd795
     skin.emissive.setHex(glow).multiplyScalar(flash*flash*.85)
     if(frozen)skin.emissive.add(frozenTint)
-    if(frozen&&action!=='dead')return
-    for(const [bone,q] of overlays)bone.quaternion.copy(q)
-    overlays.length=0
     if(time<lastTime||(lastAction==='dead'&&action!=='dead')){
       stride=movement=0;transition=1;lastAction=action
+      windDrive=hitDrive=bodyDrive=0
       lastWeights={idle:1,run:0,attack:0,hurt:0,dead:0};from={...lastWeights}
     }
     lastTime=time
+    if(frozen&&action!=='dead')return
+    for(const [bone,q] of overlays)bone.quaternion.copy(q)
+    overlays.length=0
     stride=stepPhase(stride,dt,speed,kind)
     movement=T.MathUtils.damp(movement,gaitWeights(speed)[1],12,dt)
     if(action!==lastAction){lastAction=action;transition=0;from={...lastWeights}}
     if(action in actionTimes)actionTimes[action]=Math.min(1,Math.max(0,phase))
-    transition=Math.min(1,transition+dt*18)
+    transition=Math.min(1,transition+dt*(action==='dead'?32:15))
     const blend=T.MathUtils.smoothstep(transition,0,1)
-    // Death takes over immediately. Other actions ease in over a few frames.
+    // Even a lethal hit retains a short transition from the previous pose.
     const desired={idle:action==='idle'?1-movement:0,run:action==='idle'?movement:0,
       attack:+(action==='attack'),hurt:+(action==='hurt'),dead:+(action==='dead')}
     for(const key in actions){
       const a=actions[key],duration=clips[key].duration
-      a.weight=action==='dead'?desired[key]:T.MathUtils.lerp(from[key],desired[key],blend)
+      a.weight=T.MathUtils.lerp(from[key],desired[key],blend)
       a.time=key==='idle'?time%duration:key==='run'?stride*duration:actionTimes[key]*duration
     }
     mixer.update(0)
     for(const key in actions)lastWeights[key]=actions[key].weight
-    if(action==='dead')return
-    const t=stride*Math.PI*2, locomotion=movement*(action==='idle'?1:0)
+    const alive=1-lastWeights.dead
+    overlayStrength=alive
+    const t=stride*Math.PI*2, locomotion=lastWeights.run
     const wave=Math.sin(t),lift=Math.cos(t),breath=Math.sin(time*2.1)
-    const wind=action==='attack'?Math.sin(Math.PI*Math.min(1,phase)):0
+    const attack=action==='attack'?Math.sin(Math.PI*Math.min(1,phase)):0
+    const hurt=action==='hurt'?Math.sin(Math.PI*Math.min(1,phase)):0
+    windDrive=T.MathUtils.damp(windDrive,attack,26,dt)
+    hitDrive=T.MathUtils.damp(hitDrive,hurt,32,dt)
+    bodyDrive=T.MathUtils.damp(bodyDrive,Math.abs(wave)*locomotion,14,dt)
+    if(alive<.001)return
+    const wind=windDrive
     if(kind==='golem'){
-      offset('body',.045*locomotion*Math.abs(lift),.07*wave*locomotion,.065*lift*locomotion)
-      offset('head',-.032*locomotion*lift,-.045*wave*locomotion,0)
+      offset('body',.085*bodyDrive-.08*hitDrive,.11*wave*locomotion,.085*lift*locomotion)
+      offset('head',-.045*locomotion*lift+.08*hitDrive,-.045*wave*locomotion,0)
       for(const s of [-1,1]){
-        offset('arm'+s,.16*s*wave*locomotion,0,s*.045*locomotion)
+        offset('arm'+s,.21*s*wave*locomotion+.08*wind,0,s*(.045*locomotion+.03*hitDrive))
         offset('leg'+s,-.08*s*wave*locomotion,0,0)
       }
     }else{
       const dragon=kind==='dragon',k=dragon?.52:1
       offset('body',k*.095*lift*locomotion,.055*wave*locomotion,k*.043*lift*locomotion)
-      offset('head',-.05*lift*locomotion+.018*breath,-.06*wave*locomotion,0)
-      offset('jaw',-.035*(1+breath),0,0)
+      offset('head',-.05*lift*locomotion+.018*breath-.08*hitDrive,-.06*wave*locomotion,0)
+      offset('jaw',-.035*(1+breath)-.08*wind,0,0)
       offset('tail',.085*Math.sin(time*3.4-.7)+.11*lift*locomotion,
         .16*Math.sin(time*2.5-.4)+.17*wave*locomotion,0)
       if(dragon)for(const s of [-1,1]){
         offset('wing'+s,.08*Math.sin(time*2.8-.6)+.06*wind,
-          s*.055*Math.cos(time*2.8),s*(.10*Math.sin(time*2.8-.3)+.08*wind))
+          s*.055*Math.cos(time*2.8),s*(.10*Math.sin(time*2.8-.3)+.12*wind-.05*hitDrive))
       }
       for(const s of [-1,1])for(const f of [-1,1]){
-        offset('leg'+s+','+f,.11*s*f*wave*locomotion,0,0)
+        // Diagonal pairs alternate, with a small front/rear delay.
+        const step=Math.sin(t+((s*f<0)?Math.PI:0)+f*.14)
+        offset('leg'+s+','+f,.16*step*locomotion-f*.045*wind,0,0)
       }
     }
   }

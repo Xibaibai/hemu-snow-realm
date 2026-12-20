@@ -7,6 +7,7 @@ import armorURL from './assets/dragon-armor.glb'
 import propsURL from './assets/village-props.glb'
 import crystalURL from './assets/crystals.glb'
 import boulderURL from './assets/boulders.glb'
+import {createCabinFractureRenderer} from './cabin-fracture-render.js'
 
 export async function loadCabins(){
   const gltf=await new GLTFLoader().loadAsync(cabinURL)
@@ -99,27 +100,6 @@ export async function loadForest(){
   return [trees.spruce,trees.birch]
 }
 export function placeCabins(scene,parts,houses,terrain){
-  const dummy=new T.Object3D(),matrix=new T.Matrix4()
-  for(const {geometry,material,matrix:local} of parts){
-    const mesh=new T.InstancedMesh(geometry,material,houses.length)
-    houses.forEach(({x,z,yaw,scale},i)=>{
-      dummy.position.set(x,terrain(x,z),z)
-      dummy.rotation.y=yaw
-      dummy.scale.setScalar(scale)
-      dummy.updateMatrix()
-      mesh.setMatrixAt(i,matrix.multiplyMatrices(dummy.matrix,local))
-      if(material.name.includes('cedar')){
-        const tones=[[.48,.78,.83],[.88,.57,.32],[.68,.48,.39],[.75,.78,.58]]
-        mesh.setColorAt(i,new T.Color().setRGB(...tones[(i*7+1)%tones.length]))
-      }else if(material.name.includes('pine')){
-        const shade=.83+.17*((i*37%17)/16)
-        mesh.setColorAt(i,new T.Color().setRGB(shade,shade*.98,shade*.96))
-      }
-    })
-    mesh.castShadow=!material.emissiveIntensity||!material.name.includes('windows')
-    mesh.receiveShadow=true
-    mesh.computeBoundingSphere()
-    scene.add(mesh)
-  }
+  return createCabinFractureRenderer(scene,parts,houses,terrain)
 }
 

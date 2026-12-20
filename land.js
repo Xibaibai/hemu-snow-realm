@@ -100,9 +100,13 @@ for(const t of trees) {
   if(!trunks.has(id))trunks.set(id,[])
   trunks.get(id).push(t)
 }
-export function move(p,dx,dz,r=.4) {
+export function move(p,dx,dz,r=.4,buildings=null) {
   let x=clamp(p.x+dx,-limit,limit),z=clamp(p.z+dz,-limit,limit)
-  for(const h of houses) {
+  if(buildings){
+    const resolved=buildings.resolve(x,z,r)
+    x=resolved.x;z=resolved.z
+  }
+  if(!buildings)for(const h of houses) {
     const a=x-h.x,b=z-h.z
     if(abs(a)>10||abs(b)>10)continue
     const u=h.c*a-h.s*b,v=h.s*a+h.c*b

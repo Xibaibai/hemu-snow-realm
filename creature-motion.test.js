@@ -31,17 +31,28 @@ test('authored creature rigs survive movement, freezing, attacks and reset',asyn
     assert.ok(bones.length>=4)
     const body=bones.find(b=>b.name===name+'_body')
     assert.ok(body)
+    beast.update(1/60,0,{action:'idle'})
+    const rest=body.quaternion.clone().normalize()
+    // Repeated sampling at the same clock must not accumulate additive rotations.
+    for(let i=0;i<10;i++)beast.update(0,0,{action:'idle'})
+    assert.ok(rest.angleTo(body.quaternion.clone().normalize())<1e-6)
+    let biggestStep=0,prior=body.quaternion.clone().normalize()
     for(let i=0;i<90;i++){
       const action=i<20?'idle':i<45?'idle':i<65?'attack':i<75?'hurt':'dead'
-      beast.update(1/60,i/60,{speed:i<20?0:4,action,phase:action==='idle'?0:(i%20)/20})
+      const phase=action==='attack'?(i-45)/20:action==='hurt'?(i-65)/10:action==='dead'?(i-75)/15:0
+      beast.update(1/60,i/60,{speed:i<20?0:4,action,phase})
       beast.root.updateMatrixWorld(true)
       for(const bone of bones)assert.ok(bone.matrixWorld.elements.every(Number.isFinite))
+      const current=body.quaternion.clone().normalize()
+      biggestStep=Math.max(biggestStep,prior.angleTo(current))
+      prior=current
       if(i===35){
         const before=body.quaternion.clone().normalize()
         beast.update(1/60,i/60,{frozen:true})
         assert.ok(before.angleTo(body.quaternion.clone().normalize())<1e-6)
       }
     }
+    assert.ok(biggestStep<1.1,name+' body jumps between poses: '+biggestStep)
     beast.update(1/60,0,{action:'idle'})
     beast.root.updateMatrixWorld(true)
     for(const bone of bones)assert.ok(bone.matrixWorld.elements.every(Number.isFinite))

@@ -16,13 +16,13 @@ export function readSave(){
   }catch{}
   return null
 }
-export function createAdventure(emit,save=readSave()){
+export function createAdventure(emit,save=readSave(),groundHeight=height,buildings=null){
   const valid=(ids,list)=>ids?.filter(i=>Number.isInteger(i)&&i>=0&&i<list.length)??[]
   const visited=new Set([0,...valid(save?.visited,sites)]),taken=new Set(valid(save?.taken,crystals))
   const validIds=new Set([...roamers.map((_,i)=>'wild'+i),...stages.flatMap((s,i)=>s.spots.map((_,j)=>'story'+i+j))])
   const defeated=new Set(save?.defeated?.filter(id=>validIds.has(id)))
   let stage=0,pin=null,noticeTime=0
-  const combat=createCombat({move,height,emit:events})
+  const combat=createCombat({move:(p,x,z,r)=>move(p,x,z,r,buildings),height:groundHeight,emit:events,buildings})
   const {player:p,enemies,spawn}=combat
   const game={...combat,visited,taken,yaw:0,step,travel,waypoint,store,revive,safeSite}
   const missions=stages.map(({spots,kind},i)=>spots.map(([x,z],j)=>({kind,x,z,id:'story'+i+j})))

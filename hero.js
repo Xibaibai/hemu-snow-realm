@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {advanceRunPhase,runClipTime} from './hero-motion.js'
+import {advanceRunPhase,runClipTime,createFootLock,clearFootLock,lockFoot} from './hero-motion.js'
 
 // The Blender rig provides the bind pose, skin weights, and every movement.
 // Combat owns the attack phase, so hit-stop also freezes the animation.
@@ -47,9 +47,10 @@ export function createHero(model,swordModel,terrainHeight=null){
   const seconds={slash1:.35,slash2:.4,slash3:.54,dash:.25,
     ice:.4,fire:.46,storm:.58,hurt:.17,jump:.72,dead:.85}
   let run=0,stride=0,air=0,previous='idle',release=0
-  let turn=0,lastYaw=null,lastX=null,lastZ=null,side=0
+  let turn=0,lastYaw=null,lastX=null,lastZ=null,side=0,lean=0
   const spine=root.getObjectByName('spine')
   const legs=['L','R'].map(k=>['thigh','calf','foot'].map(n=>root.getObjectByName(n+k)))
+  const footLocks=legs.map(()=>createFootLock())
   const hair=[root.getObjectByName('locks'),root.getObjectByName('tips')]
   const silk=['L','R'].map(k=>root.getObjectByName('silk'+k))
   const flowing=[...hair,...silk]
@@ -96,9 +97,13 @@ export function createHero(model,swordModel,terrainHeight=null){
     bone.updateWorldMatrix(false,true)
   }
   function plant(p,dt){
-    if(!terrainHeight||p.airborne||p.action==='dead'||!Number.isFinite(p.y))return
+    if(!terrainHeight||p.airborne||p.action==='dead'||!Number.isFinite(p.y)){
+      footLocks.forEach(clearFootLock)
+      return
+    }
     root.updateWorldMatrix(true,true)
-    for(const [thigh,calf,foot] of legs){
+    for(let i=0;i<legs.length;i++){
+      const [thigh,calf,foot]=legs[i]
       if(!thigh||!calf||!foot)continue
       thigh.getWorldPosition(hip);calf.getWorldPosition(knee);foot.getWorldPosition(ankle)
       const upper=hip.distanceTo(knee),lower=knee.distanceTo(ankle)
@@ -110,6 +115,9 @@ export function createHero(model,swordModel,terrainHeight=null){
       const offset=T.MathUtils.clamp(ground-(terrainHeight(p.x,p.z)), -.14,.14)
       if(!Number.isFinite(offset))continue
       target.y+=offset
+      const lock=footLocks[i]
+      if(p.speed<.1&&lock.blocked&&lock.weight<.01)clearFootLock(lock)
+      lockFoot(lock,target,ground,dt,p.action==='idle',terrainHeight)
       axis.subVectors(target,hip)
       const distance=T.MathUtils.clamp(axis.length(),Math.abs(upper-lower)+.001,upper+lower-.001)
       axis.normalize()
@@ -179,9 +187,10 @@ export function createHero(model,swordModel,terrainHeight=null){
     }
     lastX=Number.isFinite(p.x)?p.x:null
     lastZ=Number.isFinite(p.z)?p.z:null
-    if(spine&&name==='idle'&&p.speed>0.1){
-      const facingError=Math.atan2(Math.sin(yaw-root.rotation.y),Math.cos(yaw-root.rotation.y))
-      const lean=T.MathUtils.clamp(turn*.035-side*.075+facingError*.085,-.19,.19)
+    const facingError=Math.atan2(Math.sin(yaw-root.rotation.y),Math.cos(yaw-root.rotation.y))
+    const leanTarget=name==='idle'?T.MathUtils.clamp(turn*.035-side*.075+facingError*.085,-.19,.19):0
+    lean=T.MathUtils.damp(lean,leanTarget,12,dt)
+    if(spine){
       spine.quaternion.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),lean))
     }
     follow(dt)
@@ -190,8 +199,9 @@ export function createHero(model,swordModel,terrainHeight=null){
   update(0,0,{action:'idle',speed:0,phase:0})
   function reset(p,time){
     run=stride=air=release=0
-    turn=side=0;lastYaw=lastX=lastZ=null
+    turn=side=lean=0;lastYaw=lastX=lastZ=null
     for(const s of secondary)s.x=s.z=s.vx=s.vz=0
+    footLocks.forEach(clearFootLock)
     previous='idle'
     root.position.set(p.x,p.y,p.z)
     root.rotation.y=p.yaw

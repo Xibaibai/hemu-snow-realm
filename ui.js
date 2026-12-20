@@ -171,7 +171,8 @@ export function createUI(api){
       c.innerHTML='<p>重新开始将清除当前的等级、任务和探索进度。</p>'
       primary('保留进度',close);primary('确认重新开始',()=>{api.restart();close()},true)
     }else if(name==='guide'){
-      c.innerHTML='<div class="row"><strong>移动与视角</strong><span>WASD 移动，空格跳跃，按住鼠标拖动转向，滚轮调整距离。方向键也可旋转镜头。</span></div><div class="row"><strong>探索</strong><span>M 打开地图。靠近绿晶回复生命与魔力，发现地标后可在脱战时传送。</span></div>'+controls.slice(0,5).map(([key,k,name,pos,desc])=>'<div class="row"><i class="art" style="background-position:'+pos+'"></i><strong>'+k+' · '+name+'</strong><span>'+desc+'</span></div>').join('')+'<p>法术自动瞄准镜头前方的敌人。看到红圈时闪避。<br>触屏可用左侧摇杆移动，拖动画面转向。</p>'
+      c.innerHTML='<div class="row"><strong>移动与视角</strong><span>WASD 移动，空格跳跃，按住鼠标拖动转向，滚轮调整距离。方向键也可旋转镜头。</span></div><div class="row"><strong>探索</strong><span>M 打开地图。靠近绿晶回复生命与魔力，发现地标后可在脱战时传送。</span></div><div class="row"><strong>雪地破坏</strong><span>攻击命中雪地会留下凹坑和裂缝。重新开始旅程后痕迹清除。</span></div>'+controls.slice(0,5).map(([key,k,name,pos,desc])=>'<div class="row"><i class="art" style="background-position:'+pos+'"></i><strong>'+k+' · '+name+'</strong><span>'+desc+'</span></div>').join('')+'<p>法术自动瞄准镜头前方的敌人。看到红圈时闪避。<br>触屏可用左侧摇杆移动，拖动画面转向。</p>'
+      c.querySelectorAll('.row')[2].insertAdjacentHTML('afterend','<div class="row"><strong>木屋破坏</strong><span>靠近木屋普攻，或朝木屋施法，可破坏局部结构。失去支撑的碎块会坠落。</span></div>')
       primary('返回雪境',close)
     }else if(name==='map'){
       c.innerHTML='<h3>'+game.quest.title+'　'+game.quest.goal+' '+game.quest.count+'</h3><p class="mapinfo">地标 '+game.visited.size+' / '+sites.length+'　 ·　冰晶 '+game.taken.size+' / '+crystals.length+'　 ·　击败 '+p.kills+'</p><canvas id="atlas" width="1024" height="1024"></canvas><div id="legend"><span><b style="color:#efc152">◆</b>目标</span><span><b style="color:#53c2fa">◆</b>地标</span><span><b style="color:#1ae8c5">◆</b>冰晶</span><span><b style="color:#f76665">●</b>魔物</span></div>'

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {createAdventure} from './adventure.js'
-import {height,shore,wall,clamp,distance} from './land.js'
+import {shore,wall,clamp,distance,houses} from './land.js'
+import {createTerrainDestruction} from './terrain-destruction.js'
+import {createBuildingDestruction} from './building-destruction.js'
 import {createHero} from './hero.js'
 import {loadHero} from './hero-loader.js'
 import {loadCreatures} from './creature-loader.js'
@@ -23,6 +25,7 @@ const {sin,cos,PI}=Math
 async function play(){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
   const camera=new T.PerspectiveCamera(52,1,.055,500),scene=new T.Scene()
+  const destruction=createTerrainDestruction(scene),height=destruction.sampleHeight
   renderer.shadowMap.type=T.PCFSoftShadowMap
   const [cabins,forest,sword,armor,props,crystal,boulders,warden,dressing,creatures]=await Promise.all([
     loadCabins().catch(e=>{console.warn('Cabin model unavailable',e);return null}),
@@ -34,7 +37,8 @@ async function play(){
     loadBoulders().catch(e=>{console.warn('Boulders unavailable',e);return null}),
     loadHero(),loadDressing(),loadCreatures()
   ])
-  const world=createWorld(scene,cabins,forest,props,boulders,dressing),hero=createHero(warden,sword,height),effects=createEffects(scene,height,hero),audio=createAudio()
+  const buildings=cabins?createBuildingDestruction(scene,houses,height):null
+  const world=createWorld(scene,cabins,forest,props,boulders,dressing,destruction,buildings),hero=createHero(warden,sword,height),effects=createEffects(scene,height,hero),audio=createAudio()
   scene.add(hero.root)
   const lens=createLens(scene),direction=new T.Vector3()
   let paused=false,redraw=true,game,ui,freeze=0,trauma=0,red=0,ending=null
@@ -66,6 +70,7 @@ async function play(){
   const paint={ice:0x1acaff,fire:0xff6508,storm:0x883fff,slash1:0x12dfff,slash2:0x12dfff,slash3:0x12dfff,heal:0x20ffaa}
   function emit(type,data){
     switch(type){
+      case 'terrainImpact':destruction.impact(data);break
       case 'respawn':resetPresentation(data);break
       case 'pulse': {
         const {kind,x,y,z,final}=data
@@ -99,7 +104,7 @@ async function play(){
       case 'victory':ending={name:'victory',delay:1.55};break
     }
   }
-  game=createAdventure(emit)
+  game=createAdventure(emit,undefined,height,buildings)
   function resize(){
     const ratio=settings.quality==='low'?.76:settings.quality==='ultra'?Math.min(2,devicePixelRatio*1.25):Math.min(1.5,devicePixelRatio)
     const shadows=settings.quality!=='low'
@@ -135,7 +140,8 @@ async function play(){
     if(key==='mute')audio.setMuted(val)
   }
   function restart(){
-    game=createAdventure(emit,null);game.store()
+    destruction.reset();buildings?.reset()
+    game=createAdventure(emit,null,height,buildings);game.store()
     ending=null;time=0;resetPresentation(game.player)
   }
   function release(){
@@ -238,7 +244,7 @@ async function play(){
     let end=zoom+combatCamera*1.55
     for(let i=.4;i<=end;i+=.22){
       const x=p.x+sx*i,z=p.z+sz*i,y=eyeY+sy*i
-      if(wall(x,y,z)||height(x,z)>y-.28){end=Math.max(1.18,i-.32);break}
+      if((buildings?buildings.wall(x,y,z):wall(x,y,z))||height(x,z)>y-.28){end=Math.max(1.18,i-.32);break}
     }
     camDistance=camDistance>end?end:T.MathUtils.damp(camDistance,end,8,dt)
     const d=camDistance
@@ -284,6 +290,8 @@ async function play(){
     lights.forEach(l=>{l.intensity*=Math.exp(-dt*5)})
     $('feedback').style.opacity=red
     effects.update(dt,time,camera)
+    destruction.update(dt)
+    buildings?.update(dt)
     lens.update(dt,settings.quality,settings.shake?trauma:0)
     ui.update(dt,game,camera)
   }

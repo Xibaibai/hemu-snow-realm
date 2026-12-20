@@ -1,3 +1,5 @@
+import {buildingTrace,buildingVisible,strikeBuildingWithBlade,spellDestination,blastBuilding} from './building-combat.js'
+
 export const skills = {
   ice: {cost:45, cd:5},
   fire: {cost:65, cd:7},
@@ -22,7 +24,7 @@ const face = (a,b) => angle(b.x-a.x,b.z-a.z)
 const alignment = (a,b,yaw) => Math.cos(face(a,b)-yaw)
 const tick = (time,dt) => time<=dt+1e-8 ? 0 : time-dt
 
-export function createCombat({move,height,emit}) {
+export function createCombat({move,height,emit,buildings=null}) {
   const enemies=[], pulses=[]
   const player = {
     level:1,kills:0,maxHp:1200,maxMp:300,cd:{},size:.4
@@ -33,6 +35,9 @@ export function createCombat({move,height,emit}) {
 
   const sound = name => emit('sound',name)
   const fx = (kind,e,element) => emit('fx',{kind,x:e.x,y:e.y,z:e.z,yaw:e.yaw,element})
+  const groundImpact=(kind,x,z,yaw,radius,strength)=>
+    emit('terrainImpact',{kind,x,z,yaw,radius,strength})
+  const chest=e=>({x:e.x,y:e.y+1.15,z:e.z})
   function respawn(x=0,z=54) {
     Object.assign(p,{x,z,y:height(x,z),yaw:0,hp:p.maxHp,mp:p.maxMp,
       action:'idle',speed:0,phase:0,airborne:false,invincible:2,battle:false,combo:0})
@@ -71,6 +76,7 @@ export function createCombat({move,height,emit}) {
       if(!e.hp || e.returning) continue
       const d=distance(p,e), dot=alignment(p,e,yaw)
       if(melee ? d>5.4+e.size : d>19 || dot<.32) continue
+      if(!buildingVisible(buildings,chest(p),chest(e))) continue
       const value=d+(1-dot)*(melee?1.5:10)
       if(value<score) {best=e; score=value}
     }
@@ -100,7 +106,7 @@ export function createCombat({move,height,emit}) {
         if(enemy) yaw=face(p,enemy)
         const x=enemy?.x ?? p.x-8*Math.sin(yaw)
         const z=enemy?.z ?? p.z-8*Math.cos(yaw)
-        const center={x,z,y:height(x,z),yaw}
+        const center=spellDestination(buildings,p,{x,z,y:height(x,z),yaw})
         fx(name,center)
         pulses.push({name,center,time:spells[name].delay,count:name==='storm'?6:1})
       }
@@ -152,9 +158,17 @@ export function createCombat({move,height,emit}) {
 
   function slash() {
     const spin=chain===3
+    strikeBuildingWithBlade(buildings,p,chain)
+    // The arc grazes the ground even when no creature is within reach.
+    if(p.y-height(p.x,p.z)<.55){
+      const reach=spin?2.7:2.15
+      groundImpact('slash'+chain,p.x-Math.sin(p.yaw)*reach,p.z-Math.cos(p.yaw)*reach,
+        p.yaw,spin?1.8:1.15+chain*.12,[0,.29,.36,.57][chain])
+    }
     for(const e of enemies.slice()) {
       if(!e.hp || e.returning || distance(p,e)>(spin?4.7:3.95)+e.size*.45) continue
       if(!spin && alignment(p,e,p.yaw)<-.15) continue
+      if(!buildingVisible(buildings,chest(p),chest(e))) continue
       damage(e,[0,112,135,225][chain],spin,spin?17:6)
       p.mp=Math.min(p.maxMp,p.mp+4)
     }
@@ -208,10 +222,23 @@ export function createCombat({move,height,emit}) {
       if(pulse.time) continue
       const {name,center}=pulse, spell=spells[name]
       emit('pulse',{kind:name,...center,final:pulse.count===1})
+      let impactX=center.x,impactZ=center.z
+      if(name==='storm'){
+        const index=6-pulse.count,angle=center.yaw+index*2.39996
+        const spread=index===0||index===5?0:2.4
+        impactX+=Math.cos(angle)*spread
+        impactZ+=Math.sin(angle)*spread
+        groundImpact(name,impactX,impactZ,
+          angle,index===5?2.6:1.65,index===5?.67:.39)
+      }else if(!center.buildingSurface){
+        groundImpact(name,center.x,center.z,center.yaw,name==='fire'?3.25:2.7,name==='fire'?1:.68)
+      }
+      blastBuilding(buildings,name,center,impactX-center.x,impactZ-center.z)
       if(--pulse.count) pulse.time=.3
       else pulses.splice(i,1)
       for(const e of enemies.slice()) {
-        if(e.hp && !e.returning && distance(e,center)<=spell.radius)
+        if(e.hp && !e.returning && distance(e,center)<=spell.radius &&
+          buildingVisible(buildings,{x:center.x,y:center.y+(center.buildingSurface?0:1),z:center.z},chest(e)))
           damage(e,spell.damage,name==='fire'||!pulse.count,name==='fire'?13:0,name==='ice',name)
       }
     }
@@ -219,6 +246,15 @@ export function createCombat({move,height,emit}) {
 
   function strike(e,w) {
     const heavy=e.kind!=='wolf'
+    const obstruction=buildingTrace(buildings,chest(e),{x:w.x,y:height(w.x,w.z)+1.05,z:w.z})
+    if(obstruction){
+      const dir=obstruction.point.clone().sub(obstruction.point.clone().set(e.x,e.y+1.15,e.z)).normalize()
+      buildings.hit(obstruction.point,dir,e.kind==='dragon'?1.5:e.kind==='golem'?1:.3,e.kind)
+      sound(heavy?'heavy':'hit')
+      return
+    }
+    groundImpact(e.kind,w.x,w.z,e.yaw,e.kind==='dragon'?3.1:e.kind==='golem'?2.15:.85,
+      e.kind==='dragon'?.93:e.kind==='golem'?.7:.24)
     if(heavy) sound('heavy')
     if(e.kind==='dragon') fx('impact',{...w,y:height(w.x,w.z),yaw:e.yaw})
     fx('hurt',{...w,y:height(w.x,w.z),yaw:e.yaw})

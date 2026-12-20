@@ -84,6 +84,29 @@ test('fire detonates on terrain without a target, mana rejection throttled', () 
   assert.equal(p.cd.ice,0)
 })
 
+test('ground impacts follow attack timing and work without a target',()=>{
+  const {cast,run,log}=arena()
+  const impacts=()=>log.filter(([type])=>type==='terrainImpact').map(([,d])=>d)
+  cast('fire');run(10)
+  assert.equal(impacts().length,0)
+  run(20)
+  assert.equal(impacts().length,1)
+  assert.equal(impacts()[0].kind,'fire')
+  assert.equal(impacts()[0].z,46)
+  run(30);cast('attack');run(24)
+  assert.equal(impacts().at(-1).kind,'slash1')
+  assert.ok(impacts().at(-1).radius<impacts()[0].radius)
+})
+
+test('a storm produces bounded strikes at distinct ground positions',()=>{
+  const {cast,run,log}=arena()
+  cast('storm');run(120)
+  const impacts=log.filter(([type])=>type==='terrainImpact').map(([,d])=>d)
+  assert.equal(impacts.length,6)
+  assert.ok(impacts.every(d=>d.kind==='storm'&&d.radius>0&&d.strength<=1))
+  assert.ok(new Set(impacts.map(d=>d.x.toFixed(2)+','+d.z.toFixed(2))).size>2)
+})
+
 test('storm pulses, clear cancels remaining damage and preserves player', () => {
   const {p,cast,run,spawn,clear} = arena()
   spawn('dragon',0,46)

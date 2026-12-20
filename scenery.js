@@ -174,7 +174,7 @@ function pickups(scene,map,dressing){
     if(o.visible){o.rotation.y=time*1.7+i;o.children.forEach(c=>c.position.y=.19*sin(time*2.65+i))}
   })
 }
-export function createWorld(scene,cabins=null,forestModels=null,props=null,boulders=null,dressing=null){
+export function createWorld(scene,cabins=null,forestModels=null,props=null,boulders=null,dressing=null,destruction=null,buildings=null){
   scene.background=color(0x97d4fa)
   scene.fog=new T.FogExp2(0xbdd8fa,.0091)
   const ambient=new T.HemisphereLight(0xaecaff,0xc4b4d9,1.97)
@@ -199,9 +199,12 @@ export function createWorld(scene,cabins=null,forestModels=null,props=null,bould
     water:surfaceTexture(iceURL,24),
     ice:surfaceTexture(iceURL,4)
   }
-  const landLOD=snowfields(scene,noise,surfaces)
+  const landLOD=snowfields(scene,noise,surfaces,destruction)
   const waterTime=water(scene,noise,surfaces)
-  if(cabins)placeCabins(scene,cabins,houses,terrain)
+  if(cabins){
+    const renderer=placeCabins(scene,cabins,houses,terrain)
+    buildings?.setRenderer(renderer)
+  }
   if(props)placeProps(scene,props,bridges,lanterns,terrain)
   const dress=dressing?placeDressing(scene,dressing):null
   const village=buildVillage(scene,terrain,houses,bridges,dress?[]:fences,lanterns,!!cabins,!!props)

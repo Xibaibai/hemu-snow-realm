@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {advanceRunPhase,runClipTime} from './hero-motion.js'
+import {advanceRunPhase,runClipTime,createFootLock,clearFootLock,lockFoot} from './hero-motion.js'
 import {createHero} from './hero.js'
 
 async function loadRig(){
@@ -16,6 +16,43 @@ test('run phase wraps and remains still at zero speed',()=>{
   assert.equal(advanceRunPhase(.4,0,1),.4)
   assert.ok(Math.abs(advanceRunPhase(.9,8,.1)-.156)<1e-8)
   assert.ok(runClipTime(.25,2)===1.5)
+})
+
+test('foot lock releases on lift, excessive reach and reset',()=>{
+  const lock=createFootLock(),height=()=>0
+  lockFoot(lock,new T.Vector3(0,.12,0),0,.1,true,height)
+  assert.ok(lock.planted && lock.weight>.9)
+  lockFoot(lock,new T.Vector3(.5,.12,0),0,.1,true,height)
+  assert.ok(!lock.planted && lock.blocked)
+  lockFoot(lock,new T.Vector3(.6,.3,0),0,.2,true,height)
+  assert.ok(!lock.blocked && lock.weight<.02)
+  clearFootLock(lock)
+  assert.deepEqual(lock, {x:0,z:0,weight:0,planted:false,blocked:false})
+})
+
+test('world-space planting reduces contact slip on the actual rig',async()=>{
+  async function measure(terrain){
+    const hero=createHero(await loadRig(),new T.Group(),terrain)
+    const p={x:0,y:0,z:0,yaw:0,speed:8,action:'idle',phase:0,airborne:false}
+    const feet=['footL','footR'].map(n=>hero.root.getObjectByName(n))
+    let previous=null,slip=0,travel=0
+    const dt=1/120
+    for(let i=0;i<360;i++){
+      p.z-=8*dt
+      hero.root.position.set(0,0,p.z);hero.update(dt,i*dt,p);hero.root.updateMatrixWorld(true)
+      const positions=feet.map(b=>b.getWorldPosition(new T.Vector3()))
+      if(i>100&&previous)for(let j=0;j<2;j++){
+        if(positions[j].y<.18&&previous[j].y<.18){
+          slip+=Math.abs(positions[j].z-previous[j].z);travel+=8*dt
+        }
+      }
+      previous=positions
+    }
+    assert.ok(travel>2)
+    return slip/travel
+  }
+  const authored=await measure(null),planted=await measure(()=>0)
+  assert.ok(planted<authored*.6,'Planting should reduce contact slip')
 })
 
 test('the authored run contact travels backward relative to the body',async()=>{
