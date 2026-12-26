@@ -124,7 +124,8 @@ export function createCabinFractureRenderer(scene,parts,houses,height) {
       return {center:c.center.clone().applyMatrix4(matrix),size:worldBounds.getSize(new T.Vector3()),
         localBounds:c.bounds.clone(),inverseCabinMatrix:inverse}
     })
-    return {matrix,rotation,scale,chunks,groups:null,materials:[]}
+    const sphere=new T.Sphere(new T.Vector3(x,dummy.position.y+scale*3,z),7.65*scale)
+    return {matrix,rotation,scale,chunks,groups:null,materials:[],sphere}
   })
   for(const {geometry,material,matrix:local} of parts){
     const mesh=new T.InstancedMesh(geometry,material,houses.length)
@@ -140,13 +141,42 @@ export function createCabinFractureRenderer(scene,parts,houses,height) {
     mesh.receiveShadow=true
     mesh.computeBoundingSphere()
     scene.add(mesh)
-    instanceMeshes.push({mesh,originals:records.map((_,i)=>{const m=new T.Matrix4();mesh.getMatrixAt(i,m);return m})})
+    const colors=mesh.instanceColor?.array.slice()
+    instanceMeshes.push({mesh,colors,originals:records.map((_,i)=>{const m=new T.Matrix4();mesh.getMatrixAt(i,m);return m})})
   }
-  const hidden=new T.Matrix4().makeScale(0,0,0)
+  const frustum=new T.Frustum(),projection=new T.Matrix4(),visible=[]
+  let dirty=true
+  function cull(camera,p,quality){
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    let count=0
+    for(let i=0;i<records.length;i++){
+      const {groups,sphere}=records[i]
+      if(groups)continue
+      const dx=sphere.center.x-p.x,dz=sphere.center.z-p.z
+      const d2=dx*dx+dz*dz
+      if(d2>185*185)continue
+      if((quality==='low'||d2>38*38)&&!frustum.intersectsSphere(sphere))continue
+      if(visible[count]!==i)dirty=true
+      visible[count++]=i
+    }
+    if(!dirty&&visible.length===count)return
+    visible.length=count
+    for(const {mesh,originals,colors} of instanceMeshes){
+      for(let j=0;j<count;j++){
+        const i=visible[j]
+        mesh.setMatrixAt(j,originals[i])
+        if(colors)mesh.instanceColor.setXYZ(j,colors[i*3],colors[i*3+1],colors[i*3+2])
+      }
+      mesh.count=count
+      mesh.instanceMatrix.needsUpdate=true
+      if(colors)mesh.instanceColor.needsUpdate=true
+    }
+    dirty=false
+  }
   function activate(i){
     const r=records[i]
     if(!r||r.groups)return
-    for(const {mesh} of instanceMeshes){mesh.setMatrixAt(i,hidden);mesh.instanceMatrix.needsUpdate=true}
+    dirty=true
     const tinted=new Map()
     const getMaterial=source=>{
       if(tinted.has(source))return tinted.get(source)
@@ -185,8 +215,8 @@ export function createCabinFractureRenderer(scene,parts,houses,height) {
       for(const g of r.groups)scene.remove(g)
       for(const m of r.materials)m.dispose()
       r.groups=null;r.materials=[]
-      for(const {mesh,originals} of instanceMeshes){mesh.setMatrixAt(i,originals[i]);mesh.instanceMatrix.needsUpdate=true}
+      dirty=true
     })
   }
-  return {getChunks:i=>records[i]?.chunks??[],activate,setChunk,reset}
+  return {getChunks:i=>records[i]?.chunks??[],activate,setChunk,reset,cull}
 }

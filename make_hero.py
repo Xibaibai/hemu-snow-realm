@@ -1,4 +1,4 @@
-"""Build Ling Shuang's weighted costume, equipment and twelve animation clips.
+"""Build Ling Shuang's weighted costume, equipment and fourteen animation clips.
 Run in Blender with --background --factory-startup --python make_hero.py.
 Coordinates in the tailoring routines use the game's Y-up convention.
 """
@@ -254,7 +254,49 @@ def turn(name,x=0,y=0,z=0):
     pb[name].rotation_quaternion=Q((0,0,1),y) @ Q((1,0,0),x) @ Q((0,-1,0),z)
 def ease(t):
     t=max(0,min(1,t));return t*t*(3-2*t)
+def counter_pose(name,t):
+    # Start from the same neutral pose as the existing strikes. The counter
+    # starts at the held block, then dips left before driving up to the right.
+    pose('idle',0)
+    guard=name=='guard'
+    block=ease(t/.15)*(1-ease((t-.58)/.42)) if guard else 1-ease(t/.19)
+    load=0 if guard else ease(t/.19)*(1-ease((t-.19)/.17))
+    hit=0 if guard else ease((t-.19)/.17)*(1-ease((t-.36)/.2))
+    finish=0 if guard else ease((t-.36)/.2)*(1-ease((t-.56)/.44))
+    def key(ready,held,low,contact,high):
+        return ready+(held-ready)*block+(low-ready)*load+(contact-ready)*hit+(high-ready)*finish
+    # Let the off hand retract and the coat and hair trail the shoulder turn.
+    lag=sin(pi*t)*(.14 if guard else sin((t-.19)*2*pi))
+    settle=sin(2*pi*max(0,min(1,(t-.15)/.43))) if guard else 0
+    pb['hips'].location=cv((key(.035,.009,-.014,.023,.054),key(-.019,-.072,-.115,-.095,-.058),key(0,-.018,.022,-.135,-.1)))
+    turn('hips',0,key(-.135,-.12,-.21,.09,.28))
+    turn('spine',key(-.037,-.154,-.29,-.19,-.036),key(-.134,.25,.63,.27,-.58),key(.053,-.035,.094,-.105,-.145))
+    turn('head',key(-.03,.055,.17,.115,-.024),key(.25,-.12,-.39,-.29,.25))
+    turn('locks',-.12*lag,.15*lag,.075+.21*lag)
+    turn('tips',-.21*lag,.18*lag,-.25*lag)
+    for k,s in [('R',1),('L',-1)]:
+        right=k=='R'
+        turn('thigh'+k,key(-.066,.116,.23,.08,.01) if right else key(.306,.554,.63,.802,.55),0,s*key(.093,.165,.23,.182,.135))
+        turn('calf'+k,key(-.123,-.499,-.729,-.642,-.52) if right else key(-.287,-.656,-.88,-.886,-.603))
+        turn('foot'+k,key(.168,.39,.5,.55,.5) if right else key(-.02,.1,.25,.08,.05),-s*.106,-s*.09)
+        turn('coat'+k,key(-.176,-.245,-.31,-.39,-.29),-.24*lag,s*key(.026,.12,.18,.25,.19))
+        turn('hem'+k,-.16*lag,-.42*lag,s*(.03+.14*lag))
+        turn('silk'+k,-.21-.31*lag,.13+.34*lag,s*(.34+.15*lag))
+    turn('armL',key(-.317,.14,.29,-.49,-.57),key(0,-.39,-.36,-.24,.13),key(-.403,-.49,-.58,-.88,-.75))
+    turn('elbowL',key(.783,1.59,1.26,.54,.79),0,key(.216,.48,.39,.16,.13))
+    turn('armR',key(-.148,.71,.87,1.48,1.57),key(0,.12,.42,-.18,-.48),key(.311,.5,.23,.15,.37))
+    turn('elbowR',key(.473,1.75,1.19,.49,.87)+.06*settle,key(0,.53,.51,.13,-.16),key(-.109,-.43,-.48,-.3,-.15))
+    # Direct the blade in world space so the fast cut stays synchronized
+    # with impact even while the hips and shoulders counter-rotate.
+    yaw=key(1.776,-1.38,-1.07,0,.94)
+    pitch=key(-.378,.21,-.43,.18,.82)+.035*settle
+    target=V(cv((sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))))
+    orientation=Q((1,0,0,0))
+    for joint in ['hips','spine','armR','elbowR','handR']:
+        orientation=orientation @ pb[joint].rotation_quaternion
+    pb['grip'].rotation_quaternion=orientation.inverted() @ V((0,0,1)).rotation_difference(target)
 def pose(name,t):
+    if name in ('guard','riposte'):return counter_pose(name,t)
     b=sin(pi*t);phase=t*2*pi
     breath=sin(phase) if name=='idle' else 0
     run=int(name=='run');leap=int(name=='jump');dodge=int(name=='dash')
@@ -301,7 +343,7 @@ def pose(name,t):
     for key in ['spine','armR','elbowR','handR']:orientation=orientation @ pb[key].rotation_quaternion
     pb['grip'].rotation_quaternion=orientation.inverted() @ V((0,0,1)).rotation_difference(V(cv(v)).normalized())
 adata=rig.animation_data_create()
-for name,length in [('idle',72),('run',15),('jump',22),('dash',10),('slash1',12),('slash2',14),('slash3',18),('ice',14),('fire',16),('storm',21),('hurt',8),('dead',26)]:
+for name,length in [('idle',72),('run',15),('jump',22),('dash',10),('slash1',12),('slash2',14),('slash3',18),('ice',14),('fire',16),('storm',21),('hurt',8),('dead',26),('guard',17),('riposte',19)]:
     act=bpy.data.actions.new(name);adata.action=act
     for i in range(length+1):
         pose(name,i/length)

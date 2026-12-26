@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {height,terrain,shore,lake,bridges,houses,limit} from './land.js'
+import {height,terrain,shore,lake,bridges,houses,limit,fixtures,onPier} from './land.js'
 
 // World-space field shared by the snow shader and gameplay queries.
 export const DAMAGE_SPAN=432
@@ -21,6 +21,7 @@ function segmentDistance(x,z,a,b){
 export function canDamageSnow(x,z,margin=0){
   if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>limit-2||Math.abs(z)>limit-2)return false
   if(shore(x,z)<11+margin||lake(x,z)<19+margin)return false
+  if(onPier(x,z)||fixtures.some(([cx,cz,w,d])=>Math.abs(x-cx)<w+margin+.35&&Math.abs(z-cz)<d+margin+.35))return false
   if(bridges.some(b=>Math.abs(x-b.x)<b.width*.5+margin+.4&&Math.abs(z-b.z)<b.length*.5+margin+.4))return false
   if(houses.some(h=>{
     const dx=x-h.x,dz=z-h.z

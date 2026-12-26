@@ -1,9 +1,45 @@
+import blade from './assets/foley/Slash.wav'
+import hit from './assets/foley/Impact.wav'
+import ice from './assets/foley/Ice.wav'
+import fire from './assets/foley/Fire.wav'
+import storm from './assets/foley/Storm.wav'
+
 // All timing uses the audio clock so a slow frame never queues a backlog of notes.
 export function createAudio() {
   let ctx, master, bus, noise, wind, water;
   let muted = false, paused = false, next = 0, step = 0, weather = 0;
   const cooldown = new Map();
   const ends = [];
+  const clips = new Map();
+  const active = new Set();
+  let lastBolt = -Infinity;
+  function prepareSounds(context) {
+    for (const [key, url] of Object.entries({blade,hit,ice,fire,storm})) {
+      fetch(url).then(r=>r.arrayBuffer()).then(bytes=>context.decodeAudioData(bytes))
+        .then(buffer=>clips.set(key,buffer)).catch(()=>{ /* Audio may be disabled by the browser. */ });
+    }
+  }
+  function sample(key, gain, rate=1) {
+    const buffer=clips.get(key);
+    if (!buffer || !ctx || paused || muted || ctx.state!=='running' || active.size>=10) return false;
+    const source=ctx.createBufferSource(), mix=ctx.createGain();
+    source.buffer=buffer;
+    source.playbackRate.value=rate;
+    mix.gain.value=gain;
+    source.connect(mix).connect(master);
+    source.onended=()=>{ active.delete(source); source.disconnect(); mix.disconnect(); };
+    active.add(source);
+    source.start();
+    return true;
+  }
+  function strike(kind,final) {
+    if(!ctx)return;
+    if(kind==='storm'){
+      if(!final && ctx.currentTime-lastBolt<1.3)return;
+      lastBolt=ctx.currentTime;
+      sample('storm',final?.86:.66,final?.86:1.08);
+    }else sample(kind,kind==='fire'?.85:1.14);
+  }
   const random = () => Math.random() * 2 - 1;
 
   function volume() {
@@ -34,6 +70,7 @@ export function createAudio() {
         master = ctx.createGain();
         master.gain.value = 0;
         master.connect(ctx.destination);
+        prepareSounds(ctx);
         bus = ctx.createGain();
         bus.connect(master);
         noise = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
@@ -124,6 +161,9 @@ export function createAudio() {
     if (now < (cooldown.get(name) ?? 0)) return;
     cooldown.set(name, now + (name === 'hit' ? .068 : .045));
     const pitch = 1 + random() * .07;
+    if(name.startsWith('slash')&&sample('blade',name==='slash3'?.98:.76,
+      ({slash1:1.12,slash2:1.26,slash3:.85})[name]*pitch))return;
+    if((name==='hit'||name==='hurt')&&sample('hit',name==='hurt'?1.15:.91,name==='hurt'?.77:pitch))return;
     switch (name) {
       case 'slash1': case 'slash2': case 'slash3': {
         const last = name === 'slash3', side = name === 'slash2' ? -1 : 1;
@@ -231,5 +271,5 @@ export function createAudio() {
     step = (step + 1) % melody.length;
   }
 
-  return { unlock, play, update, setMuted(value) { muted = !!value; volume(); } };
+  return { unlock, play, strike, update, setMuted(value) { muted = !!value; volume(); } };
 }

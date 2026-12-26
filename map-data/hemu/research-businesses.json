@@ -1,0 +1,568 @@
+{
+  "checkedAt": "2026-12-21T15:24:19.813Z",
+  "records": [
+    {
+      "name": "禾木避风港民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村苏木路38号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/130244173.html",
+      "sourcePosition": {
+        "longitude": 87.442546,
+        "latitude": 48.574905,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/130244173.html"
+      }
+    },
+    {
+      "name": "禾木壹西·方野民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉60号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/113846281.html",
+      "sourcePosition": {
+        "longitude": 87.441242,
+        "latitude": 48.571048,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/113846281.html"
+      }
+    },
+    {
+      "name": "禾木·溪闻民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉63号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/126301121.html",
+      "sourcePosition": {
+        "longitude": 87.445603,
+        "latitude": 48.573596,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/126301121.html"
+      }
+    },
+    {
+      "name": "山野一墅·雪山观景度假民宿(禾木风景区店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉236号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/97395115.html",
+      "sourcePosition": {
+        "longitude": 87.44402,
+        "latitude": 48.57431,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/97395115.html"
+      }
+    },
+    {
+      "name": "布尔津七财山庄(禾木景区店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉181号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/134936473.html",
+      "sourcePosition": {
+        "longitude": 87.448102,
+        "latitude": 48.574527,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/134936473.html"
+      }
+    },
+    {
+      "name": "禾木瑞栖木屋民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村禾木河路32号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/128586839.html",
+      "sourcePosition": {
+        "longitude": 87.448006,
+        "latitude": 48.573243,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/128586839.html"
+      }
+    },
+    {
+      "name": "雾上隐民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村喇嘛庙站围哈拉277号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/43667394.html",
+      "sourcePosition": {
+        "longitude": 87.452397,
+        "latitude": 48.579516,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/43667394.html"
+      }
+    },
+    {
+      "name": "璞悦良舍·Loire乐野·设计师民宿(禾木桥店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村围哈拉47号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/127347550.html",
+      "sourcePosition": {
+        "longitude": 87.445898,
+        "latitude": 48.580799,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/127347550.html"
+      }
+    },
+    {
+      "name": "林田雅舍·Dovia独野设计师民宿(禾木桥店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村围哈拉265号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/127346993.html",
+      "sourcePosition": {
+        "longitude": 87.438943,
+        "latitude": 48.574971,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/127346993.html"
+      }
+    },
+    {
+      "name": "禾木风语月客栈",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村苏木路39号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/108545548.html",
+      "sourcePosition": {
+        "longitude": 87.44233,
+        "latitude": 48.576661,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/108545548.html"
+      }
+    },
+    {
+      "name": "HUNTER亨特小屋(禾木桥店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村围哈拉235号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/97606100.html",
+      "sourcePosition": {
+        "longitude": 87.441362,
+        "latitude": 48.575434,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/97606100.html"
+      }
+    },
+    {
+      "name": "半山渡民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉226号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/95029518.html",
+      "sourcePosition": {
+        "longitude": 87.445653,
+        "latitude": 48.574881,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/95029518.html"
+      }
+    },
+    {
+      "name": "禾木秋暝山居",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村围哈拉259号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/22762268.html",
+      "sourcePosition": {
+        "longitude": 87.438602,
+        "latitude": 48.572623,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/22762268.html"
+      }
+    },
+    {
+      "name": "禾木祥云客栈",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉087号、092号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/68486439.html",
+      "sourcePosition": {
+        "longitude": 87.448448,
+        "latitude": 48.577767,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/68486439.html"
+      }
+    },
+    {
+      "name": "禾木沐野肆间民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村围哈拉219号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/130907400.html",
+      "sourcePosition": {
+        "longitude": 87.446646,
+        "latitude": 48.578882,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/130907400.html"
+      }
+    },
+    {
+      "name": "禾木|SILVA漫森民宿(援疆桥店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村阿西麦里路57号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/130070661.html",
+      "sourcePosition": {
+        "longitude": 87.453022,
+        "latitude": 48.590344,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/130070661.html"
+      }
+    },
+    {
+      "name": "禾木心宿(禾木桥店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村阿西麦里路75号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/122108547.html"
+    },
+    {
+      "name": "禾木一朵木棉花.墅",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村阿西麦里路62号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/131541583.html",
+      "sourcePosition": {
+        "longitude": 87.45473,
+        "latitude": 48.592135,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/131541583.html"
+      }
+    },
+    {
+      "name": "花溪谷莫奈花园民宿(阿勒泰布尔津禾木风景区店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村晨雾路124号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/135158015.html",
+      "sourcePosition": {
+        "longitude": 87.453302,
+        "latitude": 48.590341,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/135158015.html"
+      }
+    },
+    {
+      "name": "禾木山舍雅居",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村禾木河路57号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/110444757.html",
+      "sourcePosition": {
+        "longitude": 87.445925,
+        "latitude": 48.574113,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/110444757.html"
+      }
+    },
+    {
+      "name": "布尔津禾木塞北驿站",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村阿西麦里路7号村委会公交站旁",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/21506322.html",
+      "sourcePosition": {
+        "longitude": 87.44743,
+        "latitude": 48.582998,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/21506322.html"
+      }
+    },
+    {
+      "name": "禾木花梵谷民宿(禾木风景区店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村309号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/110906924.html",
+      "sourcePosition": {
+        "longitude": 87.444461,
+        "latitude": 48.581173,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/110906924.html"
+      }
+    },
+    {
+      "name": "禾木盘云水禾民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉5号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/96800264.html",
+      "sourcePosition": {
+        "longitude": 87.446401,
+        "latitude": 48.574408,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/96800264.html"
+      }
+    },
+    {
+      "name": "禾木米勒·有院民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉104号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/77273815.html",
+      "sourcePosition": {
+        "longitude": 87.449639,
+        "latitude": 48.579389,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/77273815.html"
+      }
+    },
+    {
+      "name": "禾木双穗禾·360°环山CoffeBar原木风私享美宿(落日篝火晚会店)",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村东哈拉110号",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/76973603.html",
+      "sourcePosition": {
+        "longitude": 87.450594,
+        "latitude": 48.57985,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/76973603.html"
+      }
+    },
+    {
+      "name": "禾木归逸山居民宿",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "address": "禾木村白桦林站台旁",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/44329328.html",
+      "sourcePosition": {
+        "longitude": 87.43916,
+        "latitude": 48.570829,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/44329328.html"
+      }
+    },
+    {
+      "name": "禾木山庄",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/9916368422",
+      "sourcePosition": {
+        "longitude": 87.4604968,
+        "latitude": 48.5760125,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/9916368422"
+      }
+    },
+    {
+      "name": "远方的家",
+      "zone": "村区未确认",
+      "category": "酒吧",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/9916371817",
+      "sourcePosition": {
+        "longitude": 87.461045,
+        "latitude": 48.5760721,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/9916371817"
+      }
+    },
+    {
+      "name": "禾木金莲花酒店",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/10303362815",
+      "sourcePosition": {
+        "longitude": 87.4624544,
+        "latitude": 48.5793614,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/10303362815"
+      }
+    },
+    {
+      "name": "锦禾木歌度假山庄",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/10303362816",
+      "sourcePosition": {
+        "longitude": 87.4612884,
+        "latitude": 48.5776361,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/10303362816"
+      }
+    },
+    {
+      "name": "瑜瑾山庄",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/10303362817",
+      "sourcePosition": {
+        "longitude": 87.4620324,
+        "latitude": 48.5787631,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/10303362817"
+      }
+    },
+    {
+      "name": "鑫乾合山庄",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/10303362824",
+      "sourcePosition": {
+        "longitude": 87.4637546,
+        "latitude": 48.5789533,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/10303362824"
+      }
+    },
+    {
+      "name": "禾木一悦一冬民宿",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/11185849441",
+      "sourcePosition": {
+        "longitude": 87.4422262,
+        "latitude": 48.5750156,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/11185849441"
+      }
+    },
+    {
+      "name": "禾间别院",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/12951797001",
+      "sourcePosition": {
+        "longitude": 87.43695,
+        "latitude": 48.568422,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/12951797001"
+      }
+    },
+    {
+      "name": "新疆禾木篝火晚会",
+      "zone": "村区未确认",
+      "category": "活动",
+      "address": "禾木村 · OSM 标注位置",
+      "source": "OpenStreetMap",
+      "url": "https://www.openstreetmap.org/node/14420541284",
+      "sourcePosition": {
+        "longitude": 87.443657,
+        "latitude": 48.5757639,
+        "system": "WGS84",
+        "url": "https://www.openstreetmap.org/node/14420541284"
+      }
+    },
+    {
+      "name": "去远方咖啡屋",
+      "zone": "村区未确认",
+      "category": "咖啡",
+      "address": "禾木村285号",
+      "source": "公开游记",
+      "url": "https://renzaishanghai.com/forum/001-forum/page7",
+      "locationNote": "游记地址，待现场核实"
+    },
+    {
+      "name": "禾木北境餐吧",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村苏木河路64号",
+      "source": "永安旅遊",
+      "url": "https://www.wingontravel.com/discovery/restaurant-154544943"
+    },
+    {
+      "name": "鬲 Ge Coffee",
+      "zone": "村区未确认",
+      "category": "咖啡",
+      "address": "禾木村，具体门牌待核实",
+      "source": "公开游记",
+      "url": "https://jp.trip.com/moments/detail/burqin-1010-131015312/",
+      "locationNote": "地址待核实"
+    },
+    {
+      "name": "自然居民商店",
+      "zone": "村区未确认",
+      "category": "商店",
+      "address": "禾木村，具体门牌待核实",
+      "source": "公开游记",
+      "url": "https://www.dcard.tw/f/travel/p/257527411",
+      "locationNote": "地址待核实"
+    },
+    {
+      "name": "自留地奶茶馆",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木乡老卫生院对面十字路口256号",
+      "source": "公开游记",
+      "url": "https://you.ctrip.com/travels/XinjiangKanasNationalGeopark816/3993051.html",
+      "locationNote": "历史游记，营业状态待核实"
+    },
+    {
+      "name": "桃源·咖啡",
+      "zone": "入口服务区",
+      "category": "咖啡",
+      "address": "禾木村入口服务区",
+      "source": "公开游记",
+      "url": "https://you.ctrip.com/travels/XinjiangKanasNationalGeopark816/3993051.html",
+      "locationNote": "历史游记，营业状态待核实"
+    },
+    {
+      "name": "马厩咖啡屋",
+      "zone": "村区未确认",
+      "category": "咖啡",
+      "address": "禾木乡洪巴斯冰雪乐园内",
+      "source": "公开游记",
+      "url": "https://you.ctrip.com/travels/XinjiangKanasNationalGeopark816/3993051.html",
+      "locationNote": "历史游记，营业状态待核实"
+    },
+    {
+      "name": "禾木简雅民宿·餐厅",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村东哈拉61号",
+      "source": "携程",
+      "url": "https://my.trip.com/restaurant/china/altay-prefecture/detail/restaurant-134448771/"
+    },
+    {
+      "name": "肯德基（雪房子餐厅）",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村景区内，具体门牌待核实",
+      "source": "公开报道",
+      "url": "https://finance.sina.com.cn/roll/2025-02-19/doc-inemcark4801420.shtml",
+      "locationNote": "2025年报道，营业状态待核实"
+    }
+  ]
+}

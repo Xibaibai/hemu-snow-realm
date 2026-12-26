@@ -269,7 +269,7 @@ function birch(lod){
   return finish()
 }
 
-function windMaterial(material,clock){
+function windMaterial(material,clock,focus){
   material.onBeforeCompile=s=>{
     s.uniforms.woodlandTime=clock
     s.vertexShader='uniform float woodlandTime;\n'+s.vertexShader.replace('#include <begin_vertex>',`
@@ -281,11 +281,23 @@ function windMaterial(material,clock){
       transformed+=transpose(mat3(instanceMatrix))*vec3(lean.x,0.,lean.y)/length(instanceMatrix[0].xyz);
       transformed.y+=.108*dot(position.xz,position.xz)*sin(woodlandTime*2.14+phase+position.y*14.);
     `)
-    if(material.isMeshLambertMaterial)s.fragmentShader=s.fragmentShader.replace('#include <clipping_planes_fragment>',`
+    if(material.isMeshLambertMaterial){
+      s.uniforms.woodlandFocus=focus
+      s.fragmentShader='uniform vec3 woodlandFocus;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`
       #include <clipping_planes_fragment>
-      float fade=smoothstep(.85,3.85,vViewPosition.z);
-      if(fade<1. && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>fade)discard;
+      // Clear only the branches between the chase camera and the character.
+      // Sample in eye space so the opening follows the player when zooming.
+      if(vViewPosition.z<woodlandFocus.z+.25){
+        float f=clamp(vViewPosition.z/max(.2,woodlandFocus.z),0.,1.);
+        vec2 offset=(vViewPosition.xy-woodlandFocus.xy*f*.55)*vec2(1.,.95);
+        float aperture=.62+vViewPosition.z*mix(.88,.31,f*f);
+        float edge=smoothstep(.93,1.06,length(offset)/aperture);
+        float fade=max(edge,smoothstep(woodlandFocus.z-.11,woodlandFocus.z+.17,vViewPosition.z));
+        fade*=smoothstep(1.88,2.19,vViewPosition.z);
+        if(fade<1. && fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))>fade)discard;
+      }
     `)
+    }
   }
   return material
 }
@@ -295,7 +307,8 @@ export function forestModels(){return [spruce(0),birch(0)]}
 
 export function createWoodland(scene,models,trees){
   const clock={value:0},rng=randomSeed(1543)
-  const material=windMaterial(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),clock)
+  const focus={value:new T.Vector3()}
+  const material=windMaterial(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),clock,focus)
   const depth=windMaterial(new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide}),clock)
   const shapes=[spruce,birch].map((build,i)=>[models?.[i]??build(0),build(1),build(2),build(3)])
   const groups=new Map(),part=new T.Object3D()
@@ -312,21 +325,34 @@ export function createWoodland(scene,models,trees){
     if(type)tint.b*=.78+rng()*.23
     groups.get(key).items.push({x,y:y+h*.45,z,h,level:-1,matrix:part.matrix.clone(),tint})
   }
-  const previous=vec(Infinity),thresholds=[17,42,83]
+  const previous=vec(Infinity),thresholds=[15,35,76]
+  const frustum=new T.Frustum(),projection=new T.Matrix4(),bound=new T.Sphere()
+  const previousAim=new T.Quaternion()
   let lastQuality
-  return (cameraPosition,time=0,quality='high')=>{
+  return (camera,time=0,quality='high',player)=>{
     clock.value=time
-    if(previous.distanceToSquared(cameraPosition)<.49&&lastQuality===quality)return
+    focus.value.set(player.x,player.y+1,player.z).applyMatrix4(camera.matrixWorldInverse).negate()
+    const cameraPosition=camera.position
+    if(previous.distanceToSquared(cameraPosition)<.36&&lastQuality===quality&&previousAim.angleTo(camera.quaternion)<.04)return
     previous.copy(cameraPosition)
+    previousAim.copy(camera.quaternion)
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     lastQuality=quality
-    const scale=quality==='low'?.69:quality==='ultra'?1.24:1
+    const scale=quality==='low'?.69:quality==='balanced'?.82:quality==='ultra'?1.24:1
     for(const {type,items,batches} of groups.values()){
       let dirty=false
       for(const t of items){
         const dx=t.x-previous.x,dy=t.y-previous.y,dz=t.z-previous.z
         const distance=Math.sqrt(dx*dx+dy*dy+dz*dz)
         const d=distance/(scale*(.52+t.h*.048))
-        let level=distance>183?-1:d<thresholds[0]?0:d<thresholds[1]?1:d<thresholds[2]?2:3
+        let level=distance>(quality==='low'?145:183)?-1:d<thresholds[0]?0:d<thresholds[1]?1:d<thresholds[2]?2:3
+        // Keep off-screen casters close to the hero, prune individual distant
+        // crowns rather than submitting an entire forest tile on its boundary.
+        if(level>=0&&distance> (quality==='low'?10:32)){
+          bound.center.set(t.x,t.y,t.z)
+          bound.radius=t.h*.64+1+distance*.045
+          if(!frustum.intersectsSphere(bound))level=-1
+        }
         // Hysteresis avoids switching back and forth when the orbit camera sways.
         if(level===t.level+1&&t.level>=0&&d<thresholds[t.level]*1.07)level=t.level
         if(t.level!==level){t.level=level;dirty=true}

@@ -1,0 +1,547 @@
+{
+  "checkedAt": "2026-12-20T16:01:59.303Z",
+  "records": [
+    {
+      "name": "禾木观桥阁民宿(禾木桥店)",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木哈纳斯蒙古族乡禾木村围哈拉306号",
+      "url": "https://www.amap.com/place/B0LDH7PK2R",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.430983,
+        "latitude": 48.570687,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0LDH7PK2R"
+      }
+    },
+    {
+      "name": "禾木有院山居民宿",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木村东哈拉哈熊沟公交站旁",
+      "url": "https://www.amap.com/place/B0FFJOIAIC",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.438909,
+        "latitude": 48.567602,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0FFJOIAIC"
+      }
+    },
+    {
+      "name": "隐阅·山序民宿",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木哈纳斯蒙古族乡禾木村禾木河路105号",
+      "url": "https://www.amap.com/place/B0LA2SBSYM",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.448259,
+        "latitude": 48.575245,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0LA2SBSYM"
+      }
+    },
+    {
+      "name": "贰零·一隅山房白桦林观雪山民宿(禾木老村店)",
+      "zone": "老村",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木村59号",
+      "url": "https://www.amap.com/place/B0LKB1V603",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.442723,
+        "latitude": 48.568309,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0LKB1V603"
+      }
+    },
+    {
+      "name": "新疆禾木纳兰禾谷餐厅",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "阿勒泰地区布尔津县禾木村围哈拉341号",
+      "url": "https://www.amap.com/place/B0JKODLPIM",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.432875,
+        "latitude": 48.570975,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0JKODLPIM"
+      }
+    },
+    {
+      "name": "布尔津禾木桃源民宿",
+      "zone": "入口服务区",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木村入口服务区c5号",
+      "url": "https://www.amap.com/place/B0FFMHXSP5",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.466916,
+        "latitude": 48.57758,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0FFMHXSP5"
+      }
+    },
+    {
+      "name": "禾木村·悦溪别院",
+      "zone": "新村",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木哈纳斯蒙古族乡禾木新村49号38号",
+      "url": "https://www.amap.com/place/B0J3NAKVHX",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.445471,
+        "latitude": 48.583994,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0J3NAKVHX"
+      }
+    },
+    {
+      "name": "疯长咖啡",
+      "zone": "村区未确认",
+      "category": "咖啡",
+      "address": "阿勒泰地区布尔津县布尔津县禾木乡禾木村187号",
+      "url": "https://www.amap.com/place/B0H27R1QC9",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.440187,
+        "latitude": 48.574937,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0H27R1QC9"
+      }
+    },
+    {
+      "name": "禾美家园山庄",
+      "zone": "入口服务区",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木乡禾木村入口服务区C23号",
+      "url": "https://www.amap.com/place/B0GU77ERQR",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.467783,
+        "latitude": 48.580983,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0GU77ERQR"
+      }
+    },
+    {
+      "name": "禾木桃源山庄(禾木桥店)",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县禾木喀纳斯乡禾木村(桥头)",
+      "url": "https://www.amap.com/place/B0FFG7V5V7",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "茶百道(阿勒泰禾木村桥头店)",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "阿勒泰地区布尔津县禾木桥美丽峰17号",
+      "url": "https://www.amap.com/place/B0LDA7JF9E",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.433996,
+        "latitude": 48.570909,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0LDA7JF9E"
+      }
+    },
+    {
+      "name": "禾木开门见山民宿(禾木桥店)",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县也禾段围哈拉村305号",
+      "url": "https://www.amap.com/place/B0IRCR86B4",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.438098,
+        "latitude": 48.575641,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0IRCR86B4"
+      }
+    },
+    {
+      "name": "一千河club音乐餐厅",
+      "zone": "入口服务区",
+      "category": "酒吧",
+      "address": "阿勒泰地区布尔津县禾木入口服务区东北侧180米",
+      "url": "https://www.amap.com/place/B0JU2M61TT",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.464616,
+        "latitude": 48.577923,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0JU2M61TT"
+      }
+    },
+    {
+      "name": "禾木自在空间客栈(也禾段分店)",
+      "zone": "村区未确认",
+      "category": "住宿",
+      "address": "阿勒泰地区布尔津县空间民宿",
+      "url": "https://www.amap.com/place/B0HRY7GMGC",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.430872,
+        "latitude": 48.569727,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0HRY7GMGC"
+      }
+    },
+    {
+      "name": "朱光玉火锅馆(禾木店)",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "阿勒泰地区布尔津县百年老屋公交站东北侧35米也禾段家合小院内",
+      "url": "https://www.amap.com/place/B0L1MUGZWH",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "中通快递(禾木营业部)",
+      "zone": "村区未确认",
+      "category": "快递",
+      "address": "阿勒泰地区布尔津县禾木村苏木路",
+      "url": "https://www.amap.com/place/B0LK17E4H3",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.436587,
+        "latitude": 48.569146,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0LK17E4H3"
+      }
+    },
+    {
+      "name": "禾木老村·松树旅拍",
+      "zone": "老村",
+      "category": "旅拍",
+      "address": "阿勒泰地区布尔津县禾木村336号",
+      "url": "https://www.amap.com/place/B0KDUNRKC2",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.434097,
+        "latitude": 48.571039,
+        "system": "GCJ-02",
+        "url": "https://www.amap.com/place/B0KDUNRKC2"
+      }
+    },
+    {
+      "name": "禾木村藏雪·山居(禾木桥店)",
+      "address": "阿勒泰地区布尔津县禾木喀纳斯蒙古族乡禾木村阿西麦里路3-1号",
+      "category": "住宿",
+      "zone": "新村",
+      "url": "https://www.amap.com/place/B0L2RSMCO0",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "禾木·嘉叶雪居",
+      "address": "阿勒泰地区布尔津县禾木喀纳斯蒙古族乡禾木村界汐禾木里B09栋A户",
+      "category": "住宿",
+      "zone": "村区未确认",
+      "url": "https://www.amap.com/place/B0LKFAT2V3",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "禾木德瓦庄园",
+      "address": "阿勒泰地区布尔津县禾木风景区",
+      "category": "住宿",
+      "zone": "村区未确认",
+      "url": "https://www.amap.com/place/B0FFGCM3D1",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "禾木御园山庄",
+      "address": "阿勒泰地区布尔津县禾木景区入口服务区",
+      "category": "住宿",
+      "zone": "入口服务区",
+      "url": "https://www.amap.com/place/B0FFL1619B",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "禾木心情杂货铺",
+      "address": "阿勒泰地区布尔津县禾木蒙古乡入口服务区禾木山庄院内总台旁",
+      "category": "杂货店",
+      "zone": "入口服务区",
+      "url": "https://www.amap.com/place/B0HUBCENMS",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "禾木娜菲尔新疆风味土火锅",
+      "address": "阿勒泰地区布尔津县印象湖南西侧",
+      "category": "餐厅",
+      "zone": "村区未确认",
+      "url": "https://www.amap.com/place/B0IRLAI2IB",
+      "source": "高德地图",
+      "locationNote": "公开页面坐标精度已脱敏，未绘制坐标点"
+    },
+    {
+      "name": "和协人家土火锅快餐",
+      "address": "南西路330号（禾木乡北园春山庄隔壁）",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/26207352.html",
+      "sourcePosition": {
+        "longitude": 87.440201,
+        "latitude": 48.576931,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/26207352.html"
+      }
+    },
+    {
+      "name": "过把瘾烤肉",
+      "address": "禾木入口服务区C31户型1号楼负一层",
+      "zone": "入口服务区",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154516040.html",
+      "sourcePosition": {
+        "longitude": 87.4741939,
+        "latitude": 48.584127,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154516040.html"
+      }
+    },
+    {
+      "name": "老北京铜锅涮肉",
+      "address": "村喇嘛庙站围哈拉277号",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154893595.html",
+      "sourcePosition": {
+        "longitude": 87.4520942,
+        "latitude": 48.5794082,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154893595.html"
+      }
+    },
+    {
+      "name": "禾木游哉优宅粤菜海鲜餐厅",
+      "address": "禾木村入口服务区C38户型1、2号商业楼（星空酒店旁边）",
+      "zone": "入口服务区",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154583074.html",
+      "sourcePosition": {
+        "longitude": 87.4739237,
+        "latitude": 48.5877376,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154583074.html"
+      }
+    },
+    {
+      "name": "禾木羊羔子肉土火锅",
+      "address": "南西路3号",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/134445987.html",
+      "sourcePosition": {
+        "longitude": 87.439325,
+        "latitude": 48.577211,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/134445987.html"
+      }
+    },
+    {
+      "name": "雪乡巴朗(喀纳斯景区店)",
+      "address": "禾木村围哈拉221号",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/153945504.html",
+      "sourcePosition": {
+        "longitude": 87.443871,
+        "latitude": 48.577237,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/153945504.html"
+      }
+    },
+    {
+      "name": "重庆火锅",
+      "address": "禾木乡禾木村围哈拉79号",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154496721.html",
+      "sourcePosition": {
+        "longitude": 87.446587,
+        "latitude": 48.5815879,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154496721.html"
+      }
+    },
+    {
+      "name": "舒泊瑞斯餐厅(禾木店)",
+      "address": "禾木舒泊瑞斯酒店西南20米",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154706648.html",
+      "sourcePosition": {
+        "longitude": 87.472025,
+        "latitude": 48.5827006,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154706648.html"
+      }
+    },
+    {
+      "name": "肖屿霄渝厨房(入口服务区店)",
+      "address": "禾木景区入口服务区肖屿霄精品山居酒店负一层",
+      "zone": "入口服务区",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154809952.html",
+      "sourcePosition": {
+        "longitude": 87.470735,
+        "latitude": 48.5824629,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154809952.html"
+      }
+    },
+    {
+      "name": "乌托邦食喻餐厅",
+      "address": "禾木村围哈拉223号",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/153694500.html",
+      "sourcePosition": {
+        "longitude": 87.443708,
+        "latitude": 48.577241,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/153694500.html"
+      }
+    },
+    {
+      "name": "禾木桃源山庄(禾木桥店)·桃源风味餐厅",
+      "address": "禾木村，禾木桥尽头附近",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/130626833.html",
+      "sourcePosition": {
+        "longitude": 87.438408,
+        "latitude": 48.577346,
+        "system": "BD-09",
+        "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/130626833.html"
+      }
+    },
+    {
+      "name": "禾木桦琳佳院",
+      "address": "禾木村新村183号",
+      "zone": "新村",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/115833703.html",
+      "sourcePosition": {
+        "longitude": 87.450082,
+        "latitude": 48.585617,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/115833703.html"
+      }
+    },
+    {
+      "name": "禾木塞尚艺术民宿",
+      "address": "禾木村新村279号",
+      "zone": "新村",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/80987115.html",
+      "sourcePosition": {
+        "longitude": 87.445381,
+        "latitude": 48.584131,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/80987115.html"
+      }
+    },
+    {
+      "name": "禾木乡慢·嬉民宿",
+      "address": "禾木村阿西麦里路21-1号",
+      "zone": "新村",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/123696980.html",
+      "sourcePosition": {
+        "longitude": 87.449419,
+        "latitude": 48.585608,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/123696980.html"
+      }
+    },
+    {
+      "name": "禾木屾丘民宿",
+      "address": "禾木村176号",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/114638921.html",
+      "sourcePosition": {
+        "longitude": 87.451793,
+        "latitude": 48.589829,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/114638921.html"
+      }
+    },
+    {
+      "name": "禾木冷杉民宿",
+      "address": "禾木村东哈拉80号",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/78172652.html",
+      "sourcePosition": {
+        "longitude": 87.447597,
+        "latitude": 48.576812,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/78172652.html"
+      }
+    },
+    {
+      "name": "禾木念山民宿(禾木风景区店)",
+      "address": "禾木村阿什克路12号",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/122815724.html",
+      "sourcePosition": {
+        "longitude": 87.444983,
+        "latitude": 48.581707,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/122815724.html"
+      }
+    },
+    {
+      "name": "禾木那得别院",
+      "address": "禾木村苏木路86号",
+      "zone": "村区未确认",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/96471982.html",
+      "sourcePosition": {
+        "longitude": 87.447013,
+        "latitude": 48.581106,
+        "system": "BD-09",
+        "url": "https://hotels.ctrip.com/hotels/96471982.html"
+      }
+    },
+    {
+      "name": "禾木澜庭庄园",
+      "address": "禾木村东哈拉77号",
+      "zone": "新村",
+      "category": "民宿",
+      "source": "携程",
+      "url": "https://hotels.ctrip.com/hotels/52963725.html"
+    }
+  ]
+}

@@ -113,7 +113,7 @@ const vertexShader=`
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
   }`
 const fragmentShader=`
-  uniform float time;
+  uniform float time,polar,afterglow;
   uniform sampler2D mountains, wind;
   varying vec3 direction;
   float noise(vec2 p) { return texture2D(wind,p).r; }
@@ -155,6 +155,21 @@ const fragmentShader=`
     }
     color+=vec3(1.,.69,.29)*(.47*exp(-dist*9.)+.82*exp(-dist*36.));
     color=mix(color,vec3(1.,.993,.925),1.-smoothstep(.022,.024,dist));
+    color=mix(color,color*vec3(1.05,.84,.78)+vec3(.18,.046,.012)*(1.-smoothstep(.0,.46,h)),afterglow);
+    if(polar>.001){
+      vec3 twilight=color*vec3(.31,.42,.6)+vec3(.035,.036,.095);
+      if(h>.14){
+        vec2 field=ray.xz/(1.+ray.y);
+        float star=noise(field*.91);
+        float sparkle=smoothstep(.902,1.,star)*smoothstep(.18,.42,h);
+        twilight+=vec3(.75,.94,1.)*sparkle*(.57+.33*sin(time*1.7+star*153.));
+        float strands=noise(field*vec2(.73,.019)+.004*time);
+        float arc=h-.41-.105*sin(ray.x*7.+ray.z*5.-time*.15)-.035*sin(azimuth*14.+.27*time);
+        float ribbon=smoothstep(-.055,.018,arc)*exp(-max(0.,arc)*5.5);
+        twilight+=mix(vec3(.071,.51,.34),vec3(.26,.13,.48),smoothstep(.0,.27,arc))*ribbon*(.27+strands*.73);
+      }
+      color=mix(color,twilight,polar);
+    }
     gl_FragColor=vec4(color,1.);
   }`
 
@@ -168,7 +183,7 @@ export function sky(scene) {
   wind.generateMipmaps=wind.needsUpdate=true
   const shell=new T.Mesh(new T.SphereGeometry(405,48,22),new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{mountains:{value:mountains},wind:{value:wind},time:{value:0}},
+    uniforms:{mountains:{value:mountains},wind:{value:wind},time:{value:0},polar:{value:0},afterglow:{value:0}},
     vertexShader,fragmentShader
   }))
   shell.renderOrder=100

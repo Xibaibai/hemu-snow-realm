@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 const {sin,cos,PI}=Math
-const duration={slash1:.35,slash2:.4,slash3:.54,dash:.25}
+const duration={slash1:.35,slash2:.4,slash3:.54,dash:.25,riposte:.64}
 const clamp=t=>Math.min(1,Math.max(0,t))
 const smooth=t=>{t=clamp(t);return t*t*(3-2*t)}
 const slots=4,steps=84,flakes=82
@@ -91,7 +91,7 @@ const snowFragment=`
     gl_FragColor=vec4(mix(tint,vec3(1.),v)*star+tint*halo,v)*mote.x;
   }`
 
-export function createMelee(scene,height){
+export function createMelee(scene,height,hero=null){
   const active=[]
   const pixels=Uint8Array.from({length:128*128*4},()=>Math.random()*256)
   const grain=new T.DataTexture(pixels,128,128)
@@ -102,7 +102,7 @@ export function createMelee(scene,height){
   grain.needsUpdate=true
 
   const geometry=new T.BufferGeometry()
-  const capacity=slots*3*(steps+1)*2
+  const capacity=slots*4*(steps+1)*2
   const attr=(len,size)=>new T.BufferAttribute(new Float32Array(len*size),size).setUsage(T.DynamicDrawUsage)
   const pos=attr(capacity,3),uv=attr(capacity,2),paint=attr(capacity,3)
   geometry.setAttribute('position',pos)
@@ -139,7 +139,66 @@ export function createMelee(scene,height){
   function cast(kind,x,y,z,yaw=0){
     if(!Object.hasOwn(duration,kind))return
     if(active.length===slots)active.shift()
-    active.push({kind,x,y,z,yaw,t:0,random:Float32Array.from({length:flakes*4},Math.random)})
+    const fx={kind,x,y,z,yaw,t:0,fade:1,random:Float32Array.from({length:flakes*4},Math.random)}
+    if(hero?.blade&&kind!=='dash'){
+      fx.track=new Float32Array(9*(steps+1))
+      fx.recorded=-1
+      trace(fx,0)
+    }
+    active.push(fx)
+  }
+
+  // Record grip and tip in world space. Interpolate the bearing around the
+  // moving body, so a long frame during the spin never cuts across the torso.
+  function trace(fx,phase){
+    const {tip,base}=hero.blade,{x,z}=hero.root.position
+    const a=fx.track,index=Math.round(phase*steps),prev=fx.recorded
+    if(index<=prev||index>steps)return
+    const dx=tip.x-x,dz=tip.z-z,bearing=Math.atan2(dx,dz),radius=Math.hypot(dx,dz)
+    const h=9*Math.max(0,prev),delta=bearing-a[h+2]
+    const arc=Math.atan2(sin(delta),cos(delta))
+    for(let i=prev+1;i<=index;i++){
+      const t=(i-prev)/(index-prev),s=1-t,k=i*9
+      a[k]=a[h]*s+x*t
+      a[k+1]=a[h+1]*s+z*t
+      a[k+2]=a[h+2]+arc*t
+      a[k+3]=a[h+3]*s+radius*t
+      a[k+4]=a[h+4]*s+tip.y*t
+      a[k+5]=a[h+5]*s+base.x*t
+      a[k+6]=a[h+6]*s+base.y*t
+      a[k+7]=a[h+7]*s+base.z*t
+      a[k+8]=a[h+8]*s+hero.root.position.y*t
+    }
+    fx.recorded=index
+  }
+
+  const trailPoint=new Float32Array(8)
+  function bladeRibbon(fx,camera){
+    const {track:a,recorded,kind}=fx
+    const counter=kind==='riposte',heavy=kind==='slash3',phase=fx.t/duration[kind]
+    const end=Math.min(recorded/steps,heavy?.68:counter?.54:.56)
+    const begin=Math.max(counter?.19:kind==='slash2'?.17:.13,phase-(heavy?.33:.31))
+    const fade=fx.fade*(1-smooth((phase-(heavy?.58:.48))/.32))
+    if(end<=begin||fade<.01)return
+    for(let i=0;i<=steps;i++){
+      const u=i/steps,q=(begin+(end-begin)*u)*steps
+      // Smooth the interior of the sweep without displacing its live tip.
+      const k=Math.floor(q)*9,b=Math.min(k+9,9*recorded),t=q-Math.floor(q)
+      const lo=Math.max(0,k-27),hi=Math.min(9*recorded,k+27)
+      const prev=Math.max(0,b-27),next=Math.min(9*recorded,b+27)
+      const blur=Math.min(.23,u*(1-u)*1.7)
+      for(let j=0;j<8;j++){
+        const linear=a[k+j]+t*(a[b+j]-a[k+j])
+        const neighbors=(a[lo+j]+a[hi+j])*(1-t)+(a[prev+j]+a[next+j])*t
+        trailPoint[j]=linear+blur*(neighbors-2*linear)
+      }
+      const angle=trailPoint[2],radius=trailPoint[3]
+      const x=trailPoint[0]+sin(angle)*radius,y=trailPoint[4],z=trailPoint[1]+cos(angle)*radius
+      const w=counter?.83:heavy?.69:.56
+      const near=camera?smooth((Math.hypot(camera.position.x-x,camera.position.z-z)-2.6)/2):1
+      edge(x,y,z,(x-trailPoint[5])*w,(y-trailPoint[6])*w,(z-trailPoint[7])*w,u,
+        fade*near*(.53+.44*u),counter?1:heavy?.4:.03,phase*.61)
+    }
   }
 
   // The two vertices straddle the pressure ridge. Width extends both inward
@@ -160,17 +219,22 @@ export function createMelee(scene,height){
     snow.setMatrixAt(snow.count++,matrix)
   }
 
-  function slash({kind,x,y,z,yaw,t,random:s},camera){
+  function slash(fx,camera){
+    const {kind,x,y,z,yaw,t,random:s}=fx
     const spin=kind==='slash3',sign=kind==='slash2'?-1:1
     const phase=t/duration[kind]
+    const hasTrail=fx.recorded>1
+    if(hasTrail)bladeRibbon(fx,camera)
     // Both initial slashes cross the forward axis at the .32 damage frame.
     const head=spin?smooth((phase-.03)/.77):smooth((phase-.052)/.536)
     const tail=smooth((phase-(spin?.64:.42))/(spin?.55:.62))
-    const strength=smooth(phase*7.5)*(1-smooth((phase-(spin?.62:.5))/.54))
+    const strength=smooth(phase*7.5)*(1-smooth((phase-(spin?.62:.5))/.54))*fx.fade
     const turn=spin?PI*2.17:3.36
     const start=spin?-2.16:-1.68
     const advance=.75*smooth(phase*3)
-    const cx=x-sin(yaw)*advance,cz=z-cos(yaw)*advance
+    const last=9*fx.recorded
+    const cx=hasTrail?fx.track[last]:x-sin(yaw)*advance,cz=hasTrail?fx.track[last+1]:z-cos(yaw)*advance
+    const cy=hasTrail?fx.track[last+8]:y
     const back=camera?Math.atan2(camera.position.x-cx,camera.position.z-cz):yaw
     const angle=v=>yaw+sign*(start+turn*v)
     const radius=v=>(spin?4.15:3.34)+.59*phase-.3*cos(v*PI)
@@ -185,9 +249,9 @@ export function createMelee(scene,height){
           const dx=-sin(a),dz=-cos(a)
           const r=radius(v)+(j===1?.22-.46*u:j===2?-.23-1.51*u*u:0)
           const h=elevation(v)+(j===1?.26*sin(PI*u)+.07:j===2?-.15-.47*sin(PI*u):0)
-          const w=(j===1?.25:j===2?.66:1.65)*(.68+.32*strength)
-          edge(cx+dx*r,y+h,cz+dz*r,dx*w,w*(spin?.34:.48),dz*w,u,
-            strength*veil(a)*(j===2?.71:1),j===1?1:0,phase*.47+j*.54)
+          const w=(j===1?(spin?.34:.19):j===2?.48:spin?1.72:1.41)*(.68+.32*strength)
+          edge(cx+dx*r,cy+h,cz+dz*r,dx*w,w*(spin?.34:.48),dz*w,u,
+            strength*veil(a)*(j===2?.55:.94),j===1?1:spin&&j===2?.87:0,phase*.47+j*.54)
         }
       }
     }
@@ -200,9 +264,9 @@ export function createMelee(scene,height){
       const r=radius(v)-1.17*k+age*(.75+1.56*side)
       const h=elevation(v)+age*(3.6*side-1.36)-age*age-.34*k
       const drift=a+sign*age*(.22+.65*k)
-      const light=clamp(age*16)*(1-age/.74)*veil(a)
+      const light=clamp(age*16)*(1-age/.74)*veil(a)*fx.fade
       const size=.04+.17*s[i+3*flakes]**4
-      mote(cx-sin(drift)*r,y+h,cz-cos(drift)*r,size,light,k<.22?1:0)
+      mote(cx-sin(drift)*r,cy+h,cz-cos(drift)*r,size,light,k<(spin?.46:.22)?1:0)
     }
   }
   function dash({x,y,z,yaw,t,random:s}){
@@ -243,8 +307,19 @@ export function createMelee(scene,height){
     for(let i=active.length-1;i>=0;i--){
       const fx=active[i]
       fx.t+=dt
-      if(fx.t>=duration[fx.kind]*(fx.kind==='dash'?2.07:1.43))active.splice(i,1)
-      else if(fx.kind==='dash')dash(fx)
+      if(fx.track&&dt<1&&!fx.cancelled){
+        const blade=hero.blade
+        if(blade.action===fx.kind&&blade.phase*steps>=fx.recorded-.5){
+          fx.t=blade.phase*duration[fx.kind]
+          trace(fx,blade.phase)
+        }else if(fx.t<duration[fx.kind]*.93)fx.cancelled=true
+      }
+      if(fx.cancelled)fx.fade-=dt/.085
+      if(fx.fade<=0||fx.t>=duration[fx.kind]*(fx.kind==='dash'?2.07:1.43))active.splice(i,1)
+      else if(fx.kind==='riposte'){
+        // Aegis owns the outer crescent. Only draw the measured sword path here.
+        if(fx.recorded>1)bladeRibbon(fx,camera)
+      }else if(fx.kind==='dash')dash(fx)
       else slash(fx,camera)
     }
     strokes.visible=n>0

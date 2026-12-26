@@ -122,13 +122,14 @@ export function createFrost(scene,height){
   mesh.count=0
   mesh.renderOrder=16
   scene.add(mesh)
+  let captureWidth=1536
 
   // One bounded GPU copy per visible burst, shared by the entire cluster.
   // This captures terrain, enemies and the spell seal without a second scene pass.
   mesh.onBeforeRender=(renderer,scene,camera)=>{
     if(!mesh.count){mesh.visible=false;return}
     renderer.getDrawingBufferSize(buffer)
-    const w=Math.min(1536,buffer.x),h=Math.min(1024,buffer.y)
+    const w=Math.min(captureWidth,buffer.x),h=Math.min(captureWidth*2/3,buffer.y)
     if(w!==frameSize.x||h!==frameSize.y){
       uniforms.backdrop.value?.dispose()
       const texture=new T.FramebufferTexture(w,h)
@@ -179,8 +180,9 @@ export function createFrost(scene,height){
     states.setXYZ(mesh.count,seed,thaw,alpha)
     mesh.setMatrixAt(mesh.count++,stamp.matrix)
   }
-  function update(dt,time,camera){
+  function update(dt,time,camera,quality){
     if(!shards.length)return
+    captureWidth=quality==='low'?768:quality==='balanced'?1056:1536
     age+=dt
     mesh.count=0
     mesh.visible=false

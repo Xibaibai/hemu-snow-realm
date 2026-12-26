@@ -204,7 +204,7 @@ export function createCombat({move,height,emit,buildings=null}) {
       cut?lunge*(Math.min(1,p.phase*3)-Math.min(1,prev*3)):0
     if(step) move(p,-Math.sin(p.yaw)*step,-Math.cos(p.yaw)*step,p.size)
     if(length && p.action!=='dash') {
-      const stride=dt*8/Math.max(1,length)*(p.action==='idle'?1:cut?.5:.32)
+      const stride=dt*8/Math.max(1,length)*(p.action==='idle'?(p.trailBoots&&!p.battle?1.12:1):cut?.5:.32)
       move(p,x*stride,z*stride,p.size)
     }
     p.speed=Math.hypot(p.x-beforeX,p.z-beforeZ)/dt

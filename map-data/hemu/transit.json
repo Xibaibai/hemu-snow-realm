@@ -1,0 +1,264 @@
+{
+  "note": "线路为公开游记和交通资料中的历史记录，尚未取得景区实时运营时刻表。站点坐标来自高德公开详情页，线路顺序以来源为准。",
+  "sources": [
+    {
+      "id": "sina2025",
+      "title": "2025 年线路记录",
+      "url": "https://www.sina.cn/news/detail/5206731005105072.html"
+    },
+    {
+      "id": "winter2026",
+      "title": "2026 年初景区交通整理",
+      "url": "https://www.15386.cn/post/80230.html"
+    }
+  ],
+  "stops": [
+    {
+      "id": "入口服务区",
+      "name": "禾木入口服务区站",
+      "url": "https://www.amap.com/place/BV09303824",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.462861,
+        "latitude": 48.576179,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "禾木山庄",
+      "name": "禾木山庄站",
+      "url": "https://www.amap.com/place/BV09437045",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.462849,
+        "latitude": 48.576225,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "村委会",
+      "name": "村委会站",
+      "url": "https://www.amap.com/place/BV09303432",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.442205,
+        "latitude": 48.578406,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "哈熊沟",
+      "name": "哈熊沟站",
+      "url": "https://www.amap.com/place/BV09303828",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.438058,
+        "latitude": 48.567427,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "北哈拉",
+      "name": "北哈拉站",
+      "url": "https://www.amap.com/place/BV09303834",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.443623,
+        "latitude": 48.58035,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "围哈拉",
+      "name": "围哈拉站",
+      "url": "https://www.amap.com/place/BV09303822",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.44053,
+        "latitude": 48.575905,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "美食街",
+      "name": "美食街站",
+      "url": "https://www.amap.com/place/BV09303831",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.44454,
+        "latitude": 48.576434,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "白桦林",
+      "name": "白桦林站",
+      "url": "https://www.amap.com/place/BV09303823",
+      "source": "高德地图",
+      "sourcePosition": {
+        "longitude": 87.432339,
+        "latitude": 48.564685,
+        "system": "GCJ-02"
+      }
+    },
+    {
+      "id": "禾木游客服务中心",
+      "name": "禾木游客服务中心",
+      "source": "线路游记",
+      "locationNote": "资料未明确对应的具体站点坐标"
+    },
+    {
+      "id": "门票站",
+      "name": "门票站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "桥头",
+      "name": "桥头站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "美丽峰",
+      "name": "美丽峰站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "卫生院",
+      "name": "卫生院站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "东哈拉",
+      "name": "东哈拉站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "百年老屋",
+      "name": "百年老屋站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "友谊峰",
+      "name": "友谊峰站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "新村第二站",
+      "name": "新村第二站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "新村第三站",
+      "name": "新村第三站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    },
+    {
+      "id": "围哈拉北",
+      "name": "围哈拉北站",
+      "source": "线路游记",
+      "locationNote": "仅有线路记录，暂无可核实的站点坐标"
+    }
+  ],
+  "routes": [
+    {
+      "id": "1",
+      "name": "1 路 · 换乘环线",
+      "source": "sina2025",
+      "stops": [
+        "禾木游客服务中心",
+        "禾木山庄",
+        "桥头",
+        "禾木山庄",
+        "禾木游客服务中心"
+      ],
+      "note": "不同资料对 1 路走向的描述有差异。"
+    },
+    {
+      "id": "2",
+      "name": "2 路 · 新村方向",
+      "source": "sina2025",
+      "stops": [
+        "禾木山庄",
+        "美食街",
+        "围哈拉",
+        "围哈拉北",
+        "友谊峰",
+        "新村第二站",
+        "新村第三站",
+        "新村第二站",
+        "北哈拉",
+        "村委会",
+        "美食街",
+        "禾木山庄"
+      ],
+      "note": "返程站名及顺序可能随运营调整。"
+    },
+    {
+      "id": "3",
+      "name": "3 路 · 白桦林方向",
+      "source": "sina2025",
+      "stops": [
+        "禾木山庄",
+        "美食街",
+        "围哈拉",
+        "桥头",
+        "美丽峰",
+        "白桦林",
+        "哈熊沟",
+        "卫生院",
+        "东哈拉",
+        "百年老屋",
+        "禾木山庄"
+      ],
+      "note": "另一份游客记录未列出东哈拉。"
+    },
+    {
+      "id": "ring-winter",
+      "name": "老村环线 · 另一种记录",
+      "source": "winter2026",
+      "stops": [
+        "门票站",
+        "禾木山庄",
+        "美食街",
+        "围哈拉",
+        "桥头",
+        "美丽峰",
+        "白桦林",
+        "哈熊沟",
+        "东哈拉",
+        "百年老屋",
+        "禾木山庄",
+        "门票站"
+      ],
+      "note": "该资料与其他线路编号有差异，单独保留供核对。"
+    },
+    {
+      "id": "new-village-winter",
+      "name": "新村往返 · 另一种记录",
+      "source": "winter2026",
+      "stops": [
+        "门票站",
+        "禾木山庄",
+        "美食街",
+        "围哈拉",
+        "围哈拉北",
+        "新村第二站",
+        "新村第三站",
+        "新村第二站",
+        "村委会",
+        "美食街",
+        "禾木山庄"
+      ],
+      "note": "按该攻略列出的去程与返程顺序合并展示，返程终点未写出门票站。"
+    }
+  ]
+}

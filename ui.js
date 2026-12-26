@@ -1,4 +1,5 @@
-import {createAtlas,bearing,atlasPoint} from './atlas.js'
+import {createAtlas,bearing} from './atlas.js'
+import {mountAtlas} from './atlas-guide.js'
 import {area,sites,distance,crystals,height} from './land.js'
 import {skills} from './combat.js'
 import {Vector3} from 'three'
@@ -29,7 +30,7 @@ function text(id,value){let el=$(id);if(el.textContent!==String(value))el.textCo
 export function createUI(api){
   const drawMap=createAtlas(),v=new Vector3()
   const tagMap=new Map(),numbers=[],buttons={}
-  let mapTime=-1,msgTime=0,panel='',timer=0
+  let mapTime=-1,msgTime=0,panel='',timer=0,disposeMap=null
   const info={wolf:['霜狼',1.84],golem:['冰岩魔像',3.46],dragon:['霜魇',5.6]}
   document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
   function soundUI(){
@@ -78,6 +79,9 @@ export function createUI(api){
   }
   function update(dt,game,camera){
     const {player:p,quest,goal,enemies}=game
+    const interact=$('interact')
+    interact.hidden=!game.interaction
+    if(game.interaction&&interact.lastChild.textContent!==game.interaction)interact.lastChild.textContent=game.interaction
     timer+=dt
     $('unsaved').hidden=!game.unsaved
     if(msgTime>0&&(msgTime-=dt)<=0)$('message').style.opacity=0
@@ -131,7 +135,7 @@ export function createUI(api){
       const punch=.94+Math.max(0,.29-2.23*n.t)
       n.el.style.transform='translate('+Math.round(px)+'px,'+Math.round(py)+'px) translate(-50%,-50%) scale('+punch+')'
     }
-    if(goal&&distance(goal,p)>17.8&&!p.battle&&!boss){
+    if(goal&&distance(goal,p)>(game.pin||game.tea===1?3.55:17.8)&&!p.battle&&!boss){
       const d=distance(goal,p)
       mark.firstChild.textContent=Math.round(d)+' m'
       position(mark,camera,goal.x,height(goal.x,goal.z)+(goal.kind?info[goal.kind][1]:1.5)+.44,goal.z,Math.sin(timer*2.8)*3)
@@ -148,7 +152,10 @@ export function createUI(api){
     if((panel==='defeat'||panel==='victory')&&name!==panel && !api.game().player.hp)return
     if(panel==='victory'&&name) return
     if(panel===name&&name!=='defeat'&&name!=='victory')name=''
+    disposeMap?.()
+    disposeMap=null
     panel=name
+    $('hud').inert=!!name
     $('overlay').hidden=!name
     api.pause(!!name)
     if(!name)return
@@ -159,7 +166,7 @@ export function createUI(api){
     c.replaceChildren()
     text('heading',({guide:'冒险手册',settings:'游戏设置',map:'禾木雪境',defeat:'暂别雪境',victory:'霜龙陨落',reset:'重启旅程'})[name])
     if(name==='settings'){
-      c.innerHTML='<label class="option">画面质量<select id="quality"><option value="low">流畅</option><option value="high">高清</option><option value="ultra">超清</option></select></label><label class="option">镜头灵敏度<input id="sens" type="range" min=".4" max="2" step=".1"></label><label class="option">命中震动<input type="checkbox" id="shake"></label><label class="option">游戏声音<input type="checkbox" id="audio"></label><small>自动保存任务、冰晶和地标进度<br>下次从最近激活的安全地标出发</small>'
+      c.innerHTML='<label class="option">画面质量<select id="quality"><option value="low">流畅</option><option value="balanced">均衡</option><option value="high">高清</option><option value="ultra">超清</option></select></label><label class="option">镜头灵敏度<input id="sens" type="range" min=".4" max="2" step=".1"></label><label class="option">命中震动<input type="checkbox" id="shake"></label><label class="option">游戏声音<input type="checkbox" id="audio"></label><small>自动保存任务、冰晶和地标进度<br>下次从最近激活的安全地标出发</small>'
       if(game.unsaved)c.querySelector('small').textContent='浏览器存储不可用，进度仅保留至本次游戏结束'
       for(const key of ['sens','quality']){
         $(key).value=settings[key];$(key).oninput=()=>api.change(key,key==='sens'?Number($(key).value):$(key).value)
@@ -171,32 +178,20 @@ export function createUI(api){
       c.innerHTML='<p>重新开始将清除当前的等级、任务和探索进度。</p>'
       primary('保留进度',close);primary('确认重新开始',()=>{api.restart();close()},true)
     }else if(name==='guide'){
-      c.innerHTML='<div class="row"><strong>移动与视角</strong><span>WASD 移动，空格跳跃，按住鼠标拖动转向，滚轮调整距离。方向键也可旋转镜头。</span></div><div class="row"><strong>探索</strong><span>M 打开地图。靠近绿晶回复生命与魔力，发现地标后可在脱战时传送。</span></div><div class="row"><strong>雪地破坏</strong><span>攻击命中雪地会留下凹坑和裂缝。重新开始旅程后痕迹清除。</span></div>'+controls.slice(0,5).map(([key,k,name,pos,desc])=>'<div class="row"><i class="art" style="background-position:'+pos+'"></i><strong>'+k+' · '+name+'</strong><span>'+desc+'</span></div>').join('')+'<p>法术自动瞄准镜头前方的敌人。看到红圈时闪避。<br>触屏可用左侧摇杆移动，拖动画面转向。</p>'
-      c.querySelectorAll('.row')[2].insertAdjacentHTML('afterend','<div class="row"><strong>木屋破坏</strong><span>靠近木屋普攻，或朝木屋施法，可破坏局部结构。失去支撑的碎块会坠落。</span></div>')
+      const topics=[
+        ['移动与视角','WASD 移动，空格跳跃。拖动鼠标或使用方向键转向，滚轮调整距离。触屏可用左侧摇杆移动，拖动画面转向。'],
+        ['探索','按 M 选择地标，跟随金色箭头前进。脱战后可在已发现的安全地标之间传送。切换「禾木实景资料」查看商家与公交记录。'],
+        ['雪路送茶','在老村冬市北排蓝篷茶摊按 F 或点击提示，送奶茶到新村驿站北排橙篷茶摊。雪地靴能让你脱战后跑快 12%。'],
+        ['星辉石阵','击败西北石阵的魔像，在星盘 10 米内依次施放冰、火、雷（Q、E、R），永久提升 60 点魔力上限。'],
+        ['木屋破坏','靠近普通木屋普攻，或朝木屋施法，可破坏局部结构。失去支撑的碎块会坠落。'],
+        ['雪地与河水','重击会在雪地留下凹坑和裂缝，火焰落水时会升起蒸汽。重新开始或刷新后清除破坏痕迹。']
+      ]
+      c.innerHTML=topics.map(([title,desc])=>'<div class="row"><strong>'+title+'</strong><span>'+desc+'</span></div>').join('')+
+        controls.slice(0,5).map(([,k,name,pos,desc])=>'<div class="row"><i class="art" style="background-position:'+pos+'"></i><strong>'+k+' · '+name+'</strong><span>'+desc+'</span></div>').join('')+
+        '<p>法术自动瞄准镜头前方的敌人。看到红圈时闪避。靠近绿晶回复生命与魔力。</p>'
       primary('返回雪境',close)
     }else if(name==='map'){
-      c.innerHTML='<h3>'+game.quest.title+'　'+game.quest.goal+' '+game.quest.count+'</h3><p class="mapinfo">地标 '+game.visited.size+' / '+sites.length+'　 ·　冰晶 '+game.taken.size+' / '+crystals.length+'　 ·　击败 '+p.kills+'</p><canvas id="atlas" width="1024" height="1024"></canvas><div id="legend"><span><b style="color:#efc152">◆</b>目标</span><span><b style="color:#53c2fa">◆</b>地标</span><span><b style="color:#1ae8c5">◆</b>冰晶</span><span><b style="color:#f76665">●</b>魔物</span></div>'
-      const action=primary(game.pin?'清除标记，追踪任务':'点击地图标记，选择地标传送',()=>{game.waypoint(null);close()},true)
-      action.classList.add('travel')
-      drawMap($('atlas'),game,true)
-      $('atlas').onclick=ev=>{
-        const spot=atlasPoint(ev)
-        if(spot.site>=0&&game.visited.has(spot.site)){
-          if(game.safeSite(spot.site)){
-            action.disabled=p.battle
-            action.textContent=p.battle?'战斗中无法传送':'传送至 '+sites[spot.site].name
-            action.onclick=()=>{game.travel(spot.site);close()}
-          }else{
-            game.waypoint(sites[spot.site]);drawMap($('atlas'),game,true)
-            action.disabled=false;action.textContent='附近有魔物，步行前往 '+sites[spot.site].name
-            action.onclick=close
-          }
-        }else{
-          game.waypoint(spot.site<0?spot:sites[spot.site])
-          action.disabled=false;action.textContent=spot.site<0?'已标记目的地，开始导航':'前往 '+sites[spot.site].name+' · 尚未发现'
-          action.onclick=close;drawMap($('atlas'),game,true)
-        }
-      }
+      disposeMap=mountAtlas(c,game,drawMap,close)
     }else if(name==='defeat'){
       c.innerHTML='<p>风雪中失去了意识。已完成的任务和探索进度会保留。</p>'
       primary('在'+sites[game.safeSite(game.checkpoint)?game.checkpoint:0].name+'复苏',()=>{game.revive();close()})
@@ -209,6 +204,7 @@ export function createUI(api){
   for(const [id,name] of Object.entries({guide:'guide',more:'guide',minimap:'map',quest:'map',settings:'settings',close:''})){
     $(id).onclick=()=>show(name)
   }
+  $('interact').onclick=()=>{if(!api.paused())api.game().interact()}
   $('overlay').onpointerdown=e=>{if(e.target===$('overlay'))close()}
   return {show,close,update,notice,damage,clear(){for(const n of numbers)n.el.remove();numbers.length=0;msgTime=0;$('message').style.opacity=0}}
 }

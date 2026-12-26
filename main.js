@@ -1,6 +1,11 @@
 import * as T from 'three'
 import {createAdventure} from './adventure.js'
-import {shore,wall,clamp,distance,houses} from './land.js'
+import {shore,wall,clamp,distance,houses,fixtures} from './land.js'
+import {loadBazaar,placeBazaar} from './bazaar.js'
+import {loadMill,placeMill} from './mill.js'
+import {loadOrrery,placeOrrery} from './orrery.js'
+import {loadWildlife,placeWildlife} from './wildlife.js'
+import {createTrailLights} from './trail-lights.js'
 import {createTerrainDestruction} from './terrain-destruction.js'
 import {createBuildingDestruction} from './building-destruction.js'
 import {createHero} from './hero.js'
@@ -27,7 +32,7 @@ async function play(){
   const camera=new T.PerspectiveCamera(52,1,.055,500),scene=new T.Scene()
   const destruction=createTerrainDestruction(scene),height=destruction.sampleHeight
   renderer.shadowMap.type=T.PCFSoftShadowMap
-  const [cabins,forest,sword,armor,props,crystal,boulders,warden,dressing,creatures]=await Promise.all([
+  const [cabins,forest,sword,armor,props,crystal,boulders,warden,dressing,creatures,bazaar,mill,orrery,deer]=await Promise.all([
     loadCabins().catch(e=>{console.warn('Cabin model unavailable',e);return null}),
     loadForest().catch(e=>{console.warn('Forest model unavailable',e);return null}),
     loadSword(),
@@ -35,15 +40,15 @@ async function play(){
     loadProps().catch(e=>{console.warn('Village props unavailable',e);return null}),
     loadCrystal().catch(e=>{console.warn('Crystal model unavailable',e);return null}),
     loadBoulders().catch(e=>{console.warn('Boulders unavailable',e);return null}),
-    loadHero(),loadDressing(),loadCreatures()
+    loadHero(),loadDressing(),loadCreatures(),loadBazaar(),loadMill(),loadOrrery(),loadWildlife()
   ])
-  const buildings=cabins?createBuildingDestruction(scene,houses,height):null
+  const buildings=cabins?createBuildingDestruction(scene,houses,height,fixtures):null
   const world=createWorld(scene,cabins,forest,props,boulders,dressing,destruction,buildings),hero=createHero(warden,sword,height),effects=createEffects(scene,height,hero),audio=createAudio()
   scene.add(hero.root)
   const lens=createLens(scene),direction=new T.Vector3()
   let paused=false,redraw=true,game,ui,freeze=0,trauma=0,red=0,ending=null
   let time=0,last=0,zoom=6.17,pitch=.124,eyeY,camDistance=zoom,drag=null,stick=null,stickX=0,stickZ=0,attack=false
-  let combatCamera=0,manualView=0
+  let combatCamera=0,manualView=0,impactAge=1,impactSide=0
   const keys=new Set(),beasts=new Map(),lights=[]
   const glow=glowMap()
   const disk=new T.PlaneGeometry(1,1).rotateX(-PI/2)
@@ -61,6 +66,9 @@ async function play(){
   }
   for(let i=0;i<2;i++){let l=new T.PointLight(0xffffff,0,16,1.7);scene.add(l);lights.push(l)}
   const tracks=createTracks(scene,glow),landmarks=createLandmarks(scene,crystal)
+  const sideScenes=[placeBazaar(scene,bazaar),placeMill(scene,mill),placeWildlife(scene,deer,height)]
+  const starDial=placeOrrery(scene,orrery)
+  const trailLights=createTrailLights(scene,height)
   function monster(e){
     const beast=createBeast(e.kind,armor,creatures)
     const warn=createWarning()
@@ -70,10 +78,13 @@ async function play(){
   const paint={ice:0x1acaff,fire:0xff6508,storm:0x883fff,slash1:0x12dfff,slash2:0x12dfff,slash3:0x12dfff,heal:0x20ffaa}
   function emit(type,data){
     switch(type){
-      case 'terrainImpact':destruction.impact(data);break
+      case 'terrainImpact':
+        if(!destruction.impact(data))world.ripple(data)
+        break
       case 'respawn':resetPresentation(data);break
       case 'pulse': {
         const {kind,x,y,z,final}=data
+        audio.strike(kind,final)
         lens.pulse(kind)
         const lamp=lights[0].intensity<=lights[1].intensity?lights[0]:lights[1]
         lamp.position.set(x,y+2.35,z);lamp.color.setHex(paint[kind])
@@ -93,9 +104,14 @@ async function play(){
       }
       case 'sound':audio.play(data);break
       case 'hit':
+        effects.impact(data,game.player)
         ui.damage(data.target,data.damage,data.heavy)
         trauma=Math.max(trauma,data.heavy?.87:.42)
-        freeze=Math.max(freeze,data.heavy?.053:.026)
+        if(data.target===game.player||!data.target.hitElement){
+          impactSide=data.target===game.player?-.45:game.player.action==='slash2'?-1:1
+          impactAge=0
+        }
+        freeze=Math.max(freeze,data.target.hitElement==='storm'&&!data.heavy?.012:data.heavy?.059:.029)
         if(data.target===game.player)red=.88
         break
       case 'level':ui.notice('等级提升　✦　Lv. '+data+'　生命与魔力已回满');break
@@ -106,7 +122,9 @@ async function play(){
   }
   game=createAdventure(emit,undefined,height,buildings)
   function resize(){
-    const ratio=settings.quality==='low'?.76:settings.quality==='ultra'?Math.min(2,devicePixelRatio*1.25):Math.min(1.5,devicePixelRatio)
+    const ratio=settings.quality==='low'?.76:settings.quality==='balanced'
+      ?Math.min(devicePixelRatio,1,Math.sqrt(1440000/(innerWidth*innerHeight)))
+      :settings.quality==='ultra'?Math.min(2,devicePixelRatio*1.25):Math.min(1.5,devicePixelRatio)
     const shadows=settings.quality!=='low'
     if(renderer.shadowMap.enabled!==shadows){
       renderer.shadowMap.enabled=shadows
@@ -123,14 +141,17 @@ async function play(){
   function resetCamera(){
     pitch=.124;eyeY=undefined;zoom=6.17;camDistance=zoom
     red=trauma=freeze=combatCamera=manualView=0;drag=null
+    impactAge=1;impactSide=0
   }
   function resetPresentation(p){
     resetCamera()
     ui.clear()
     hero.reset(p,time)
+    hero.root.rotation.y=p.yaw
     tracks(0,p,true)
     for(const light of lights)light.intensity=0
     effects.update(10,time,camera)
+    world.resetRipples()
     lens.update(10,settings.quality,0)
   }
   function change(key,val){
@@ -171,6 +192,7 @@ async function play(){
     if(k==='Escape'){paused?ui.close():ui.show('settings');return}
     if(k==='KeyM'||k==='KeyH'){ui.show(k==='KeyM'?'map':'guide');return}
     if(paused)return
+    if(k==='KeyF'){game.interact();return}
     if(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k)||keyMap[k]){
       e.preventDefault()
       keys.add(k);if(keyMap[k])game.cast(keyMap[k])
@@ -250,11 +272,13 @@ async function play(){
     const d=camDistance
     camera.position.set(p.x+sx*d,eyeY+sy*d,p.z+sz*d)
     camera.rotation.set(-tilt,yaw,0,'YXZ')
-    if(settings.shake&&trauma>0) {
+    if(settings.shake&&(trauma>0||impactAge<.26)) {
       const kick=trauma*trauma
-      camera.position.x+=sin(time*96)*kick*.095
-      camera.position.y+=cos(time*67)*kick*.082
-      camera.position.addScaledVector(camera.getWorldDirection(direction),-.22*kick)
+      const recoil=impactSide*Math.exp(-impactAge*16)*cos(impactAge*37)
+      camera.translateX(.075*recoil+.045*sin(time*96)*kick)
+      camera.position.y+=cos(time*67)*kick*.053
+      camera.rotation.z+=recoil*.012
+      camera.position.addScaledVector(camera.getWorldDirection(direction),-.16*kick)
     }
     camera.fov=(innerWidth<innerHeight?64:52)+(settings.shake?trauma*1.65:0)+(p.action==='dash'?sin(p.phase*PI)*4:0)
     camera.updateProjectionMatrix()
@@ -271,6 +295,9 @@ async function play(){
     world(dt,time,p,camera,game.taken,settings.quality)
     tracks(dt,p)
     landmarks(dt,time,p)
+    for(const update of sideScenes)update(dt,time,p,settings.quality)
+    starDial(dt,time,game,settings.quality)
+    trailLights(game,time)
     for(const [e,b] of beasts)if(!game.enemies.includes(e)){
       scene.remove(b.root,b.shade,b.warn.root)
       b.warn.dispose()
@@ -289,7 +316,7 @@ async function play(){
     }
     lights.forEach(l=>{l.intensity*=Math.exp(-dt*5)})
     $('feedback').style.opacity=red
-    effects.update(dt,time,camera)
+    effects.update(dt,time,camera,settings.quality)
     destruction.update(dt)
     buildings?.update(dt)
     lens.update(dt,settings.quality,settings.shake?trauma:0)
@@ -300,9 +327,11 @@ async function play(){
     const elapsed=last?Math.min((now-last)*.001,.08):.0167;last=now
     if(document.hidden)return
     if(!paused){
-      freeze=Math.max(0,freeze-elapsed)
-      const dt=freeze?.001:elapsed
+      const stopped=Math.min(freeze,elapsed)
+      freeze-=stopped
+      const dt=elapsed-stopped
       time+=dt
+      impactAge+=elapsed
       trauma=Math.max(0,trauma-elapsed*3.7);red=Math.max(0,red-elapsed*2)
       const control=input(dt)
       const steps=Math.max(1,Math.ceil(dt*60))
@@ -316,9 +345,26 @@ async function play(){
       redraw=false
     }
   }
-  // Prepare spell programs before input and keep the first hit responsive.
+  // Queue an actual draw while the loading screen is opaque. Compiling alone
+  // leaves first-use uploads for seal textures, ice refraction and 3D noise
+  // on the critical path of the player's first combo.
+  hero.reset(game.player,time)
   animate(0)
+  const {x,z,yaw}=game.player
+  const tx=x-8*sin(yaw),tz=z-8*cos(yaw),ty=height(tx,tz)
+  for(const spell of ['ice','fire','storm'])effects.cast(spell,tx,ty,tz,yaw)
+  effects.impact({target:{x:tx,y:ty,z:tz},heavy:true},{x,z,yaw,action:'slash3'})
+  effects.update(.37,time,camera,settings.quality)
+  destruction.impact({kind:'ice',x:0,z:45})
+  destruction.update(.04)
   await Promise.all([document.fonts.ready,renderer.compileAsync(scene,camera)])
+  renderer.setScissor(0,0,16,16)
+  renderer.setScissorTest(true)
+  renderer.render(scene,camera)
+  renderer.setScissorTest(false)
+  effects.update(10,time,camera)
+  destruction.reset()
+  await new Promise(resolve=>requestAnimationFrame(resolve))
   frame(performance.now())
   $('loading').classList.add('ready')
 }

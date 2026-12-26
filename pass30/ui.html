@@ -1,0 +1,68 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><title>禾木雪境 · 霜河伏击</title>
+<!-- Snow 02 and Rough Wood, Rob Tuytel / Poly Haven, CC0 1.0.
+https://polyhaven.com/a/snow_02
+https://polyhaven.com/a/rough_wood -->
+<!--THREE-->
+<style>
+*{box-sizing:border-box}body{margin:0;background:#142435;color:#fff9ee;overflow:hidden;font:15px 'Microsoft YaHei',sans-serif;user-select:none;touch-action:none;--gold:#f9daa1;--aqua:#9deafa;--edge:clamp(21px,4vw,76px)}
+canvas,.full{position:fixed;inset:0;width:100%;height:100%}canvas{z-index:-5;display:block}button{font:inherit;cursor:pointer;color:inherit;outline-offset:5px;background:none;border:none;padding:0}button:hover{color:white;filter:brightness(1.14)}[hidden]{display:none!important}
+#frame{pointer-events:none;background:radial-gradient(ellipse 83% 81% at 53% 40%,transparent 40%,#101e3022 72%,#061323a8),linear-gradient(0deg,#08162b6b,transparent 21%,transparent 89%,#0b19321c)}
+#hit{pointer-events:none;box-shadow:inset 0 0 13vw #ad3237;opacity:0}
+#screen{display:flex;align-items:center;padding-left:7vw;background:linear-gradient(90deg,#08162dd6 0%,#18253b80 26%,transparent 59%);text-shadow:0 2px 11px #111e32a0}
+#panel{position:relative;padding-bottom:1vh;animation:rise .8s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+.overline{font:13px Georgia,serif;color:var(--gold);letter-spacing:.31em;display:flex;align-items:center;gap:15px}
+#crest{width:78px;height:36px;stroke:currentColor;fill:none;stroke-width:1.25;stroke-linejoin:round}
+h1{margin:.17em 0 .16em -.05em;font:normal clamp(56px,7.3vw,142px)/1.15 STXingkai,STKaiti,KaiTi,serif;letter-spacing:.05em;white-space:nowrap}
+#sub{font:clamp(18px,1.65vw,32px) STKaiti,KaiTi,serif;letter-spacing:.28em;color:var(--gold);display:flex;align-items:center;gap:16px}
+#sub:after{content:"";width:6vw;height:1px;background:linear-gradient(90deg,#ffdb99,transparent)}
+#desc{font-size:clamp(13px,1.03vw,20px);line-height:1.9;letter-spacing:.08em;margin:3vh 0 4.9vh;color:#eef6ff;white-space:pre-line}
+#start{background:linear-gradient(107deg,#f8e5ba,#ffeacd 60%,#e8c58e);color:#322c29;min-width:212px;display:flex;align-items:center;gap:28px;justify-content:space-between;padding:15px 27px;clip-path:polygon(9px 0,100% 0,100% calc(100% - 9px),calc(100% - 9px) 100%,0 100%,0 9px);letter-spacing:.24em;font-weight:600;transition:transform .22s}
+#start:hover{transform:translateX(4px)}#start svg{width:37px;stroke:currentColor;fill:none}
+#start:disabled{opacity:.55;cursor:wait}#commands{position:fixed;right:var(--edge);top:4.4vh;display:flex;align-items:center;gap:22px;z-index:8}
+#commands button{display:flex;align-items:center;justify-content:center;gap:7px;font-size:13px;letter-spacing:.1em;text-shadow:0 1px 3px #000;filter:drop-shadow(0 1px 3px #07132a80)}
+#commands svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+#keys{position:fixed;bottom:5vh;left:7vw;display:flex;align-items:center;gap:2vw;font-size:13px;white-space:nowrap}
+kbd{font:13px 'Segoe UI',sans-serif;display:inline-block;padding:2px 6px;min-width:24px;text-align:center;letter-spacing:.05em;border:1px solid #e6f0ff80;background:#17223150;color:#fff6dd;border-radius:4px;margin-right:7px}
+#hud{pointer-events:none;text-shadow:0 1px 5px #071428,0 1px 12px #01122391}
+#corner{position:absolute;left:var(--edge);top:4vh;width:min(25vw,290px)}
+#corner strong{font:22px STKaiti,KaiTi,serif;letter-spacing:.16em}
+#condition{margin-top:12px;font-size:13px;color:#fff4de;white-space:nowrap}
+.track{height:5px;background:#091b32ab;box-shadow:0 0 0 1px #fdfcff46;transform:skewX(-24deg);margin-top:9px}.track div{height:100%;background:linear-gradient(90deg,#51b8c0,#c2fff3);transition:width .1s}
+#clock{position:absolute;left:50%;transform:translateX(-50%);top:3.6vh;text-align:center;color:#fff5d7;font:30px Georgia;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+#clock:before,#clock:after{content:"";position:absolute;width:75px;height:1px;top:53%;background:linear-gradient(90deg,transparent,#fff6c5);right:calc(100% + 15px)}
+#clock:after{left:calc(100% + 15px);transform:scaleX(-1)}
+#enemy{position:absolute;transform:translate(-50%,-100%);min-width:110px;text-align:center;font-size:13px;letter-spacing:.12em}
+#enemy .track{height:4px;margin-top:5px}#wolfhp{background:linear-gradient(90deg,#dc794e,#ffda9a)}
+#toast{position:absolute;top:18%;left:50%;transform:translateX(-50%);text-align:center;font:clamp(20px,2vw,32px) KaiTi,serif;letter-spacing:.14em;color:#fff1cc}
+#skills{position:absolute;right:var(--edge);bottom:5.2vh;display:flex;gap:22px;align-items:end}
+.skill{display:grid;justify-items:center;gap:12px;position:relative;font-size:12px}
+.skill b{width:47px;height:47px;display:grid;place-items:center;background:linear-gradient(135deg,#0c192eda,#375967ad);transform:rotate(45deg);border:1px solid #f9dca6;box-shadow:0 0 0 3px #0d203385,0 0 16px #0c173553}
+.skill svg{transform:rotate(-45deg);width:32px;fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.skill:nth-child(3) svg{stroke:#a8f2ff}.skill:nth-child(3) b{border-color:#8cefff}
+.skill i{position:absolute;top:0;font:23px/47px Georgia;color:white}
+.skill span{margin-top:5px}.skill em{font-style:normal;color:var(--gold);margin-right:5px}
+#tip{position:absolute;left:var(--edge);bottom:5.2vh;font-size:13px;line-height:2.15;color:#edf4ff}
+#loading{position:absolute;bottom:7vh;width:100%;text-align:center;color:#ffdfad;font:17px KaiTi;letter-spacing:.25em}
+@media(max-width:900px){#keys{font-size:11px;gap:10px}#keys kbd{font-size:11px;padding:1px 3px;margin-right:3px}#skills{transform:scale(.85);transform-origin:right bottom}#commands{gap:12px}#desc{margin:2.2vh 0 4vh}#tip{font-size:11px}}
+@media(max-height:550px){h1{font-size:53px}#start{padding:10px 17px}#keys{bottom:2.6vh}#desc{margin:1vh 0 3vh}#crest{width:56px}#commands{top:6vh}}
+@media(max-width:680px){#keys{white-space:normal;flex-wrap:wrap;max-width:90%}#tip{display:none}#commands{top:12px}#commands button{font-size:11px}#corner{top:60px}#clock{top:55px}#screen{background:linear-gradient(90deg,#101f35b8,transparent)}}
+</style></head><body>
+<div id="frame" class="full"></div><div id="hit" class="full"></div>
+<div id="hud" class="full" hidden>
+<div id="corner"><strong>凌霜</strong><div class="track"><div id="hp"></div></div><div id="condition"></div></div>
+<div id="clock">00:30</div><div id="enemy" hidden><span id="wolfname">霜狼</span><div class="track"><div id="wolfhp"></div></div></div>
+<div id="toast"></div><div id="tip"><kbd>WASD</kbd>移动　右键拖动视角<br><kbd>R</kbd>重来　<kbd>Esc</kbd>暂停</div>
+<div id="skills">
+<div class="skill"><b><svg viewBox="0 0 36 36"><path d="M11 6h11l-8 12h11L10 31l4-10H6zM24 8l-3 5h8"/></svg></b><i></i><span><em>Shift</em>闪避</span></div>
+<div class="skill"><b><svg viewBox="0 0 36 36"><path d="m11 21 14-15 6-1-1 6-15 14m-8-7 11 11m-7-5-6 6 2 2 6-6M14 22 27 9"/></svg></b><i></i><span><em>J</em>连斩</span></div>
+<div class="skill"><b><svg viewBox="0 0 36 36"><path d="M18 2v32m-13-24 26 16m-26 0 26-16M13 5l5 5 5-5M13 31l5-5 5 5M5 16l7-2-2-7M26 7l-2 7 7 2M5 20l7 2-2 7M26 29l-2-7 7-2"/></svg></b><i></i><span><em>Q</em>冰棘</span></div>
+</div></div>
+<section id="screen" class="full"><div id="panel">
+<div class="overline"><svg id="crest" viewBox="0 0 84 36"><path d="M1 31 23 9 38 24M13 30 26 17 30 22 48 2 75 31M34 20l12-6 4 4 4-7M55 24 66 14 83 31M1 34h82"/><circle cx="34" cy="6" r="3"/></svg><span>H E M U　/　48° N</span></div>
+<h1 id="title">禾木雪境</h1><div id="sub">霜河伏击</div>
+<div id="desc">沿灯火踏入雪谷，在 30 秒内击退霜狼。<br>避开扑击，用冰棘封住它的退路。</div>
+<button id="start" disabled><span id="label">雪境载入中</span><svg viewBox="0 0 38 12"><path d="M0 6h36l-7-5m7 5-7 5"/></svg></button>
+</div><div id="keys"><span><kbd>WASD</kbd>移动</span><span><kbd>Shift</kbd>闪避</span><span><kbd>J</kbd>按住连斩</span><span><kbd>Q</kbd>冰棘</span><span><kbd>右键</kbd>拖动视角</span></div></section>
+<div id="commands"><button id="quality">高清</button><button id="sound" aria-label="静音"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M15 8q4 4 0 8m3-11q6 7 0 14"/></svg></button><button id="full" aria-label="切换全屏"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button><button id="pause" hidden aria-label="暂停">Ⅱ</button></div>
+<!--PLAY--></body></html>

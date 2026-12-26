@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shore} from './land.js'
 
 const {sin,cos,PI}=Math
 const clamp=t=>Math.min(1,Math.max(0,t))
@@ -91,6 +92,8 @@ const lavaFragment=`
 
 const gasVertex=`
   attribute vec4 plume;
+  attribute float mist;
+  varying float steam;
   varying vec3 local,origin,params;
   varying vec4 ground;
   varying float depth;
@@ -99,6 +102,7 @@ const gasVertex=`
     local=position;
     origin=inverse(mat3(transform))*(-transform[3].xyz);
     params=plume.xyz;
+    steam=mist;
     ground=vec4(instanceMatrix[0].y,instanceMatrix[1].y,instanceMatrix[2].y,plume.w);
     vec4 p=transform*vec4(position,1.);
     depth=-p.z;
@@ -109,7 +113,9 @@ const gasVertex=`
 // the actual camera ray, keeping the same world-space flow from every angle.
 const gasFragment=`
   uniform highp sampler3D flow;
+  varying float steam;
   uniform float age;
+  uniform int marchCount;
   varying vec3 local,origin,params;
   varying vec4 ground;
   varying float depth;
@@ -123,19 +129,21 @@ const gasFragment=`
     float seed=params.x;
     float cooling=params.y;
     float jitter=.41+.18*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-    float stepSize=span/10.;
+    float stepSize=span/float(marchCount);
     vec3 p=local+ray*stepSize*jitter;
     vec3 offset=vec3(seed*.71,seed*.46-age*.88,seed*.39);
     vec4 color=vec4(0.);
     for(int i=0;i<10;i++){
+      if(i>=marchCount||color.a>.985)break;
       float h=p.y;
+      float edge=1.-max(abs(p.x),abs(p.z));
+      float mask=smoothstep(0.,.18,edge)*smoothstep(0.,.12,h)*(1.-smoothstep(.69,1.,h));
+      mask*=smoothstep(-.06,.27,dot(ground.xyz,p)+ground.w);
+      if(mask<.005){p+=ray*stepSize;continue;}
       vec3 uvw=p*vec3(.44,1.1,.44)+offset;
       vec3 rolls=textureLod(flow,uvw,0.).rgb-.5;
       vec3 fine=textureLod(flow,uvw*2.48+rolls*.43+vec3(0.,age*.65,0.),0.).rgb-.5;
       float radial=length(p.xz+rolls.xy*(.42+.73*h)+fine.xy*.21);
-      float edge=1.-max(abs(p.x),abs(p.z));
-      float mask=smoothstep(0.,.18,edge)*smoothstep(0.,.12,h)*(1.-smoothstep(.69,1.,h));
-      mask*=smoothstep(-.06,.27,dot(ground.xyz,p)+ground.w);
       float density=1.-radial*1.48-h*.62+rolls.z*.99+fine.z*.48;
       float heat=density+.53-h*.87-cooling+fine.y*.25;
       float flame=smoothstep(-.1,.34,heat);
@@ -145,6 +153,8 @@ const gasFragment=`
       rgb=mix(rgb,vec3(1.,.35,.013),smoothstep(.29,.61,heat));
       rgb=mix(rgb,vec3(1.,.79,.14),smoothstep(.56,.91,heat));
       rgb=mix(rgb,vec3(1.,.98,.73),smoothstep(.86,1.23,heat));
+      vec3 vapour=mix(vec3(.35,.52,.69),vec3(.96,.99,1.),clamp(.34+.66*h+rolls.y+.45*fine.y,0.,1.));
+      rgb=mix(rgb,vapour,steam);
       float opacity=min(.91,mass*stepSize*(1.45+flame*3.25));
       color+=(1.-color.a)*vec4(rgb,1.)*opacity;
       p+=ray*stepSize;
@@ -153,8 +163,8 @@ const gasFragment=`
   }`
 
 export function createInferno(scene,height){
-  const uniforms={flow:{value:turbulence()},age:{value:0}}
-  const rock=new T.IcosahedronGeometry(1,12)
+  const uniforms={flow:{value:turbulence()},age:{value:0},marchCount:{value:10}}
+  const rock=new T.IcosahedronGeometry(1,7)
   const pos=rock.getAttribute('position')
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
@@ -167,7 +177,9 @@ export function createInferno(scene,height){
   }),32)
   const proxy=new T.BoxGeometry(2,1,2).translate(0,.5,0)
   const plume=new T.InstancedBufferAttribute(new Float32Array(64*4),4).setUsage(T.DynamicDrawUsage)
+  const mist=new T.InstancedBufferAttribute(new Float32Array(64),1).setUsage(T.DynamicDrawUsage)
   proxy.setAttribute('plume',plume)
+  proxy.setAttribute('mist',mist)
   const gas=new T.InstancedMesh(proxy,new T.ShaderMaterial({
     uniforms,vertexShader:gasVertex,fragmentShader:gasFragment,
     transparent:true,premultipliedAlpha:true,depthWrite:false
@@ -202,7 +214,7 @@ export function createInferno(scene,height){
     stones.setMatrixAt(stones.count++,object.matrix)
   }
   const bounds=parts.map(()=>({matrix:new T.Matrix4()}))
-  function jet(px,py,pz,dx,dy,dz,r,seed,cooling,alpha,camera,bottom=10){
+  function jet(px,py,pz,dx,dy,dz,r,seed,cooling,alpha,camera,bottom=10,steam=0){
     if(alpha<.006||r<.015) return
     const b=bounds[jets.length]
     object.position.set(px,py,pz)
@@ -211,11 +223,11 @@ export function createInferno(scene,height){
     object.quaternion.setFromUnitVectors(up,axis.normalize())
     object.updateMatrix()
     b.matrix.copy(object.matrix)
-    b.seed=seed;b.cooling=cooling;b.alpha=alpha;b.bottom=bottom
+    b.seed=seed;b.cooling=cooling;b.alpha=alpha;b.bottom=bottom;b.steam=steam
     b.depth=camera?object.position.distanceToSquared(camera.position):0
     jets.push(b)
   }
-  function update(dt,time,camera){
+  function update(dt,time,camera,quality){
     if(t===Infinity)return
     t+=dt
     if(t>=2.15){
@@ -224,6 +236,8 @@ export function createInferno(scene,height){
       return
     }
     const age=t-impact
+    const low=quality==='low',balanced=quality==='balanced'
+    uniforms.marchCount.value=low?5:balanced?7:10
     uniforms.age.value=t
     stones.count=jets.length=0
     if(age<.19){
@@ -243,6 +257,7 @@ export function createInferno(scene,height){
       // A central column breaks up into fast outward lobes. The second,
       // shorter wave leaves boiling pockets of soot behind the leading edge.
       for(let i=0;i<40;i++){
+        if(low&&i%3===1||balanced&&i%5===2)continue
         const p=parts[i],outer=i<20
         const a=age-p.speed*(outer?.035:.12)
         if(a<0)continue
@@ -256,13 +271,19 @@ export function createInferno(scene,height){
         const lift=(outer?2.2:4.3)*(1+.91*p.size)*grow*(.56+.44*fall)
         const spreadX=(outer?1.7:1.1)*grow*(1.18-p.speed*.65)
         const w=(outer?1.18:1.66)*(.71+p.r*.52)*grow
-        const bottom=-.43+rise*rise*2.3,py=height(px,pz)+bottom
+        // Quench individual lobes where they reach the river surface.
+        // The bank and the raised wooden bridge can still catch the blast.
+        const floor=height(px,pz)
+        const steam=floor<.13&&shore(px,pz)<6.7?clamp((a-.055)/.19):0
+        const bottom=-.43+rise*rise*2.3+steam*a*1.85,py=floor+bottom
         const facing=p.dx*sin(yaw)+p.dz*cos(yaw)
         const shield=outer?1-.79*clamp((facing-.36)*1.7):1
         const alpha=shield*clamp(fall*2)*(.43+.57*fall)
-        jet(px,py,pz,p.dx*spreadX,lift,p.dz*spreadX,w,i,u*u*1.88+.02,alpha,camera,bottom)
+        jet(px,py,pz,p.dx*spreadX+steam*a,lift*(1-.27*steam),p.dz*spreadX,w*(1+.27*steam),i,
+          u*u*1.88+.02+steam*.59,alpha*(1-.2*steam),camera,bottom,steam)
       }
       for(let i=0;i<27;i++){
+        if(low&&i%3===2)continue
         const p=parts[i+31],u=age/(.53+.84*p.speed)
         if(u>=1) continue
         const r=(1+5.8*p.r)*u*(2-u)
@@ -283,8 +304,10 @@ export function createInferno(scene,height){
       const b=jets[i]
       gas.setMatrixAt(i,b.matrix)
       plume.setXYZW(i,b.seed,b.cooling,b.alpha,b.bottom)
+      mist.setX(i,b.steam)
     }
     plume.needsUpdate=true
+    mist.needsUpdate=true
     for(const mesh of [stones,gas]){
       mesh.visible=mesh.count>0
       mesh.instanceMatrix.needsUpdate=true

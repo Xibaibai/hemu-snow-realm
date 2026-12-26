@@ -9,7 +9,11 @@ const gravity=9.81
 
 // The renderer supplies clipped pieces of each cabin. Pieces remain fixed until
 // their local damage or the loss of a path to the foundation releases them.
-export function createBuildingDestruction(scene,houses,height){
+export function createBuildingDestruction(scene,houses,height,fixtures=[]){
+  const solids=fixtures.map(([x,z,w,d,h])=>{
+    const y=height(x,z)
+    return new T.Box3(V(x-w,y-.45,z-d),V(x+w,y+h,z+d))
+  })
   let renderer=null, seed=839217
   const random=()=>((seed=seed*16807%2147483647)-1)/2147483646
   const active=new Map(), cache=new Map(), particles=[]
@@ -88,6 +92,17 @@ export function createBuildingDestruction(scene,houses,height){
     if(d.lengthSq()<1e-10)return null
     d.normalize()
     let best=null
+    if(solids.length){
+      const ray=new T.Ray(vec(origin),d),point=V()
+      for(const box of solids){
+        if(!ray.intersectBox(box,point))continue
+        const distance=ray.origin.distanceTo(point)
+        if(distance>maxDistance||distance>=(best?.distance??Infinity))continue
+        const normal=box.getParameter(point,V()).subScalar(.5)
+        const axis=['x','y','z'].reduce((a,b)=>Math.abs(normal[a])>Math.abs(normal[b])?a:b)
+        best={fixture:true,point:point.clone(),distance,normal:V().setComponent('xyz'.indexOf(axis),Math.sign(normal[axis]))}
+      }
+    }
     for(let i=0;i<houses.length;i++){
       // Falling pieces can travel beyond the original cabin footprint.
       if(!active.has(i)){
@@ -189,6 +204,10 @@ export function createBuildingDestruction(scene,houses,height){
     const d=vec(direction).normalize();if(d.lengthSq()<.01)d.set(0,-1,0)
     const start=vec(point).addScaledVector(d,-.55)
     let h=raycast(start,d,1.2)
+    if(h?.fixture){
+      chip(h.point,h.normal,kind,Math.ceil(4+power*8))
+      return true
+    }
     if(!h){
       // A cast may land exactly on a box boundary, or use a broad surface normal.
       let best=.38
@@ -233,6 +252,8 @@ export function createBuildingDestruction(scene,houses,height){
     return !!wall(x,y+.5,z)||!!wall(x+r,y+.5,z)||!!wall(x-r,y+.5,z)||!!wall(x,y+.5,z+r)||!!wall(x,y+.5,z-r)
   }
   function wall(x,y,z){
+    // Include the overhang and the near plane, even in gaps between stalls.
+    if(solids.some(b=>x>b.min.x-.57&&x<b.max.x+.57&&z>b.min.z-.53&&z<b.max.z+.53&&y>=b.min.y&&y<b.max.y+.52))return true
     for(let i=0;i<houses.length;i++){
       if(!active.has(i)&&!near(i,{x,z},0))continue
       if(!renderer||!active.has(i)){

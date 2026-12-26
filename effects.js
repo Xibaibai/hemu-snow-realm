@@ -3,6 +3,7 @@ import {createFrost} from './frost.js'
 import {createInferno} from './inferno.js'
 import {createTempest} from './tempest.js'
 import {createMelee} from './melee.js'
+import {createImpacts} from './impact.js'
 import {createSeals} from './sigils.js'
 
 const {sin,cos,PI}=Math
@@ -75,10 +76,12 @@ function sprites(scene){
 }
 export function createEffects(scene,height,hero){
   const skills={ice:createFrost(scene,height),fire:createInferno(scene,height),storm:createTempest(scene,height)}
-  const melee=createMelee(scene,height),seals=createSeals(scene,height),sparks=sprites(scene)
+  const melee=createMelee(scene,height,hero),seals=createSeals(scene,height),sparks=sprites(scene)
+  const impacts=createImpacts(scene,height,sparks)
   const active=[],palm=new T.Vector3()
   function cast(kind,x,y,z,yaw=0,caster=null,element=null){
     if(kind==='dash'||kind.startsWith('slash'))return melee.cast(kind,x,y,z,yaw)
+    if(kind==='hit'&&!element&&caster?.action?.startsWith('slash'))return
     if(!Object.hasOwn(colors,kind))return
     const spell=skills[kind]
     if(spell){
@@ -126,9 +129,9 @@ export function createEffects(scene,height,hero){
       sparks.add(x+cos(a)*d,y+h,z+sin(f*3.79)*d,w*(hit?3.2:1),w*(hit?.3:1.57),a,c,(1-p)*.94,i%5?2:1)
     }
   }
-  const layers=[...Object.values(skills),melee,seals]
-  function update(dt,time,camera){
-    for(const layer of layers)layer.update(dt,time,camera)
+  const layers=[...Object.values(skills),melee,seals,impacts]
+  function update(dt,time,camera,quality){
+    for(const layer of layers)layer.update(dt,time,camera,quality)
     for(let i=active.length-1;i>=0;i--){
       const e=active[i]
       e.t+=dt
@@ -137,5 +140,5 @@ export function createEffects(scene,height,hero){
     }
     sparks.submit()
   }
-  return {cast,update}
+  return {cast,update,impact:impacts.impact}
 }

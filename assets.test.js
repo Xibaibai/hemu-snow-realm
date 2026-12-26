@@ -17,7 +17,10 @@ const expected={
   dressing:['FencePost','FenceRail','FenceBrace','Reeds','Rowan','Drift','Cask','LogStack','Sledge','FrostHeart'],
   'dragon-armor':['Carapace','Crown','WolfArmor','GolemArmor','HeroPauldron'],
   'village-props':['Bridge','Lantern'],crystals:['GlacialShard'],
-  boulders:['Boulder0','Boulder1','Boulder2']
+  boulders:['Boulder0','Boulder1','Boulder2'],
+  bazaar:['Counter','Embroidery','Felt','Fruit','Flatbread','Samovar','Garland','SnowGate'],
+  merchants:['MarketRig','TeaKeeper','Baker'],mill:['Watermill','MillWheel'],
+  orrery:['Watchstone','Meridian','Keystone'],stag:['Stag','AltaiStag','hindL3','frontR3']
 }
 for(const [name,nodes] of Object.entries(expected)){
   test(name+' contains renderable glTF assets',()=>{
@@ -35,12 +38,13 @@ for(const [name,nodes] of Object.entries(expected)){
 
 test('character meshes use skin weights and authored action clips',()=>{
   const actions={
-    warden:['idle','run','jump','dash','slash1','slash2','slash3','ice','fire','storm','hurt','dead'],
+    merchants:['Greet','Nod','WarmHands'],stag:['watch','graze','walk','flee'],
+    warden:['idle','run','jump','dash','slash1','slash2','slash3','guard','riposte','ice','fire','storm','hurt','dead'],
     creatures:['Wolf','Golem','Dragon'].flatMap(name=>['idle','run','attack','hurt','dead'].map(action=>name+'_'+action))
   }
   for(const [name,clips] of Object.entries(actions)){
     const model=glb(name)
-    assert.equal(model.skins.length,name==='warden'?1:3)
+    assert.equal(model.skins.length,name==='creatures'?3:1)
     for(const skin of model.skins)assert.ok(skin.joints.length>=4)
     for(const node of model.nodes.filter(n=>n.mesh!==undefined)){
       assert.ok(model.skins[node.skin],name+' has a mesh without a rig')

@@ -12,6 +12,31 @@ async function loadRig(){
     bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
 }
 
+test('guard covers the chest and riposte cuts upward through the forward axis',async()=>{
+  const hero=createHero(await loadRig(),new T.Group())
+  const p={x:0,y:0,z:0,yaw:0,speed:0,action:'idle',phase:0,airborne:false}
+  const idleTip=hero.blade.tip.clone()
+  for(const [name,duration] of [['guard',.56],['riposte',.64]]){
+    p.action=name
+    for(let i=0;i<=200;i++){
+      p.phase=i/200
+      hero.update(duration/200,duration*p.phase,p)
+      const {base,tip}=hero.blade
+      assert.ok(tip.y>.12,name+' tip buried at '+p.phase)
+      if(name==='guard'&&p.phase*duration>=.09&&p.phase*duration<=.32){
+        assert.ok(base.x>.1&&base.z<-.3&&base.y>1.1,'guard hand in front of chest')
+        assert.ok(tip.x<-.7&&tip.y>base.y&&tip.z<-.3,'guard across body')
+      }
+      if(name==='riposte'){
+        if(i===38)assert.ok(tip.x<-.7&&tip.y<.9,'load on the left')
+        if(i===72)assert.ok(Math.abs(tip.x)<.09&&tip.z<-1.8&&tip.y>base.y,'hit on phase .36')
+        if(i===108)assert.ok(tip.x>.8&&tip.y>2,'finish high on the right')
+      }
+    }
+    assert.ok(hero.blade.tip.distanceTo(idleTip)<.02,name+' returns to stance')
+  }
+})
+
 test('run phase wraps and remains still at zero speed',()=>{
   assert.equal(advanceRunPhase(.4,0,1),.4)
   assert.ok(Math.abs(advanceRunPhase(.9,8,.1)-.156)<1e-8)

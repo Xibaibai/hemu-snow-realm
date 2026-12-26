@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import dressingURL from './assets/dressing.glb'
-import {crystals, fences, height, lake, randomSeed, road, shore, terrain} from './land.js'
+import {crystals, fences, height, lake, randomSeed, road, shore, terrain, inPlaza, trailDistance} from './land.js'
 
 const names=['FencePost','FenceRail','FenceBrace','Drift','Reeds','Rowan','Cask','LogStack','Sledge','FrostHeart']
 
@@ -121,7 +121,7 @@ export function placeDressing(scene,models){
   }
   for(let i=0;i<640;i++){
     const x=rng()*298-149,z=rng()*304-149
-    if(Math.abs(x-road(z))<3.75||shore(x,z)<9||lake(x,z)<18)continue
+    if(Math.abs(x-road(z))<3.75||shore(x,z)<9||lake(x,z)<18||inPlaza(x,z)||trailDistance(x,z)<2)continue
     set(i%8?'Reeds':'Rowan',x,z,rng()*tau,.59+.81*rng())
   }
 

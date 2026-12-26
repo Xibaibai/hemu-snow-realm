@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>禾木村 · 离线地图资料</title>
+<style>
+*{box-sizing:border-box}body{margin:0;height:100dvh;display:flex;flex-direction:column;background:#18252b;color:#e9efeb;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+header{padding:17px 22px;background:#203239;border-bottom:1px solid #40545a}h1{font-size:23px;margin:0}header p{margin:3px 0 0;color:#b5c7c9;font-size:13px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px}
+.map{position:relative;overflow:hidden;background:#e9e8d8;min-height:380px}
+svg{width:100%;height:100%;display:block;touch-action:none;cursor:grab}svg:active{cursor:grabbing}
+.controls,.legend,.credit{position:absolute;background:#203239ed;color:#f5f4e9;border:1px solid #53676a;border-radius:8px;padding:8px 11px}
+.controls{top:12px;left:12px;display:flex;gap:5px}button{font:inherit;cursor:pointer;border:1px solid #53676a;border-radius:5px;background:#2d4249;color:#eff4ed;padding:5px 10px}
+button:hover,button.active{background:#467166;border-color:#81b5a3}.legend{bottom:35px;left:12px;font-size:12px;pointer-events:none}
+.legend i{display:inline-block;width:10px;height:10px;margin:0 4px 0 8px;border-radius:2px}.credit{bottom:6px;right:8px;font-size:11px;padding:3px 7px}
+a{color:#a8e4d3}.credit a{color:#fff}aside{overflow:auto;padding:16px;background:#203239}
+aside h2{font-size:18px;margin:0 0 8px}.note{font-size:12px;color:#b8cac9;margin:8px 0 14px}
+.filters{display:flex;gap:5px;flex-wrap:wrap;margin:9px 0}input,select{width:100%;padding:8px;background:#16252a;color:white;border:1px solid #53676a;border-radius:6px}select{margin-top:7px}
+.entry{border-top:1px solid #41545a;padding:10px 0;cursor:pointer}.entry:hover,.entry.selected{background:#2b4248}.entry strong{display:block;font-size:15px}.entry small{color:#b8cac9;display:block}.entry a{font-size:12px}
+.pin,.transit-pin{vector-effect:non-scaling-stroke}
+.pin{cursor:pointer;stroke:#fff;stroke-width:1.15}.pin.selected{stroke:#19252a;stroke-width:3}
+.transit-pin{fill:#3185b7;stroke:#fff;stroke-width:1.8;cursor:pointer}.transit-pin.selected{fill:#135276;stroke:#18252b;stroke-width:3}
+#links path{fill:none;stroke:#166b9e;stroke-width:2;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+.transit-on #pins{opacity:.19;pointer-events:none}.transit-on #places{opacity:.48}
+.transit-on .transit-pin.other{opacity:.28}
+.tabs{display:flex;gap:6px;margin-bottom:14px}.tabs button{flex:1}.stop-row{display:block;width:100%;text-align:left;margin:4px 0}.stop-row small{color:#b8cac9}.route-source{font-size:12px}.route-source a{display:inline-block;margin-right:8px}
+@media(max-width:750px){body{height:auto;display:block}main{display:block}.map{height:58vh}aside{max-height:none}header{padding:10px 15px}}
+</style></head><body>
+<header><h1>禾木村 · 离线地图资料</h1><p id="date"></p></header>
+<main><section class="map">
+<svg id="map" xmlns="http://www.w3.org/2000/svg" aria-label="禾木村矢量地图">
+<defs><clipPath id="extent"><rect id="extentRect" x="0" y="0"/></clipPath></defs>
+<g id="world" clip-path="url(#extent)">
+<rect id="base" fill="#e9e8d8"/><g id="land"></g><g id="water"></g>
+<g id="buildings"></g><g id="roads"></g><g id="places" pointer-events="none"></g><g id="pins"></g><g id="links" pointer-events="none"></g><g id="transitPins"></g><g id="label" pointer-events="none"></g>
+</g></svg>
+<div class="controls"><button id="plus" aria-label="放大">＋</button><button id="minus" aria-label="缩小">−</button><button id="reset">全图</button><button id="showTransit" aria-pressed="true">公交</button></div>
+<div class="legend"><i style="background:#b5a08c"></i>建筑<i style="background:#faf5d9"></i>道路<i style="background:#79acc0"></i>水系<i style="background:#d5a355"></i>商家估算点<i style="background:#3185b7"></i>公交站</div>
+<div class="credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap contributors · ODbL</a></div>
+</section>
+<aside><div class="tabs"><button id="businessTab" class="active">商家</button><button id="transitTab">公交线路</button></div>
+<section id="businessPanel"><h2>商家记录</h2><div class="note">来源为公开页面。地图上的商家点经过近似坐标换算，需现场核实。无坐标的记录仅列出地址。</div>
+<input id="search" placeholder="搜索店名或地址" aria-label="搜索店名或地址">
+<select id="category" aria-label="商家类别"><option value="全部">全部类别</option><option value="住宿">住宿</option><option value="餐厅">餐厅</option><option value="咖啡">咖啡</option><option value="酒吧">酒吧</option><option value="其他">其他服务</option></select>
+<select id="source" aria-label="数据来源"><option value="全部">全部来源</option></select>
+<div class="filters" id="filters"></div><div id="count" class="note"></div><div id="list"></div></section>
+<section id="transitPanel" hidden><h2>景区公交</h2><div class="note" id="transitNote"></div>
+<select id="route" aria-label="选择公交线路"></select><div id="routeDescription" class="note"></div>
+<div id="routeStops"></div><div class="route-source" id="routeSources"></div></section>
+</aside></main>
+<script>
+/* MAP_DATA */
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg'
+const svg=$('map'),W=data.width,H=data.height
+function el(tag,attrs,parent){const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);parent.append(n);return n}
+for(const id of ['extentRect','base']){ $(id).setAttribute('width',W);$(id).setAttribute('height',H) }
+for(const d of data.layers.land)el('path',{d,fill:'#d5dfc7',stroke:'none'},$('land'))
+for(const {d,area} of data.layers.water)el('path',{d,fill:area?'#79acc0':'none',stroke:'#79acc0','stroke-width':area?1:3},$('water'))
+for(const d of data.layers.buildings)el('path',{d,fill:'#b5a08c',stroke:'#8c7968','stroke-width':.7},$('buildings'))
+for(const {d,major} of data.layers.roads)el('path',{d,fill:'none',stroke:major?'#fff7d8':'#b9ac92','stroke-width':major?5:1.7,'stroke-linecap':'round','stroke-linejoin':'round'},$('roads'))
+const landmarks=['禾木桥','援疆桥','日落观景平台','禾木交通换乘中心','禾木村观景点']
+const placeLabels=data.layers.places.filter(p=>landmarks.includes(p.name)||p.name.startsWith('禾木村 قوم')).map(p=>{
+  const n=el('text',{x:p.x,y:p.y,fill:'#374d44',stroke:'#f4f2df','stroke-width':2,'paint-order':'stroke','font-weight':600},$('places'))
+  n.textContent=p.name.startsWith('禾木村 قوم')?'禾木村':p.name
+  return n
+})
+const locations=[...data.pins.map(p=>[p.x,p.y]),...data.transit.stops.filter(s=>s.point).map(s=>s.point)]
+function overview(){
+  const xs=locations.map(p=>p[0]),ys=locations.map(p=>p[1])
+  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+  const w=Math.max((right-left)*1.14,(bottom-top)*1.19*W/H),h=w*H/W
+  return {x:(left+right-w)/2,y:(top+bottom-h)/2,w,h}
+}
+let view=overview(),selected=null,selectedStop=null,zone='全部',drag=null,transitVisible=true
+function redraw(){
+  svg.setAttribute('viewBox',[view.x,view.y,view.w,view.h].join(' '))
+  if(!svg.clientWidth||!svg.clientHeight)return
+  const scale=Math.max(view.w/svg.clientWidth,view.h/svg.clientHeight)
+  for(const n of placeLabels){n.setAttribute('font-size',12*scale);n.setAttribute('stroke-width',3*scale)}
+  for(const p of $('pins').children)p.setAttribute('r',(p.classList.contains('selected')?7:4)*scale)
+  for(const p of $('transitPins').children)p.setAttribute('r',(p.classList.contains('selected')?8:6)*scale)
+  $('label').replaceChildren()
+  const route=data.transit.routes.find(r=>r.id===$('route').value)
+  const showStops=transitVisible&&!$('transitPanel').hidden
+  $('links').style.display=showStops?'':'none'
+  svg.classList.toggle('transit-on',showStops)
+  if(showStops){
+    const used=[]
+    for(const s of data.transit.stops){
+      if(!s.point||route&&!route.stops.includes(s.id)||s.id===selectedStop)continue
+      const x=s.point[0]
+      let y=s.point[1]
+      const offset=[0,-17,17].find(n=>!used.some(([a,b])=>Math.abs(a-x)<72*scale&&Math.abs(b-y-n*scale)<16*scale))
+      if(offset===undefined)continue
+      y+=offset*scale
+      used.push(s.point)
+      const label=el('text',{x:x+9*scale,y:y+4*scale,fill:'#124369',stroke:'#fff','paint-order':'stroke','stroke-width':3*scale,'font-size':12*scale,'font-weight':700},$('label'))
+      label.textContent=s.name
+    }
+  }
+  if(selected!==null||selectedStop!==null){
+    const stop=data.transit.stops.find(p=>p.id===selectedStop)
+    const pin=data.pins.find(p=>p.id===selected)
+    const p=stop?.point?{x:stop.point[0],y:stop.point[1],name:stop.name}:pin
+    if(p){
+      const size=14*scale
+      const t=el('text',{x:p.x+size*.5,y:p.y-size*.6,fill:'#26362b',stroke:'#fff','stroke-width':size*.17,'paint-order':'stroke','font-size':size,'font-weight':700},$('label'))
+      t.textContent=p.name
+    }
+  }
+}
+for(const p of data.pins){
+  const n=el('circle',{cx:p.x,cy:p.y,r:10,fill:'#d5a355',class:'pin','data-id':p.id},$('pins'))
+  const title=el('title',{},n);title.textContent=p.name+'（估算位置）'
+  n.addEventListener('click',e=>{e.stopPropagation();select(p.id,false)})
+}
+for(const s of data.transit.stops.filter(s=>s.point)){
+  const n=el('circle',{cx:s.point[0],cy:s.point[1],r:12,class:'transit-pin','data-stop':s.id},$('transitPins'))
+  const title=el('title',{},n);title.textContent=s.name+'（公交站）'
+  n.addEventListener('click',e=>{e.stopPropagation();openTransit();selectStop(s.id,false)})
+}
+function point(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
+function zoom(f,x=view.x+view.w/2,y=view.y+view.h/2){
+  const w=Math.max(130,Math.min(W,view.w*f)),ratio=w/view.w
+  view={x:x-(x-view.x)*ratio,y:y-(y-view.y)*ratio,w,h:view.h*ratio}
+  redraw()
+}
+svg.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(e.deltaY>0?1.3:.77,p.x,p.y)},{passive:false})
+svg.addEventListener('pointerdown',e=>{
+  if(e.target.classList.contains('pin')||e.target.classList.contains('transit-pin'))return
+  drag={x:e.clientX,y:e.clientY,view:{...view},matrix:svg.getScreenCTM().inverse()}
+  svg.setPointerCapture(e.pointerId)
+})
+svg.addEventListener('pointermove',e=>{
+  if(!drag)return
+  const a=new DOMPoint(drag.x,drag.y).matrixTransform(drag.matrix),b=new DOMPoint(e.clientX,e.clientY).matrixTransform(drag.matrix)
+  view.x=drag.view.x+a.x-b.x;view.y=drag.view.y+a.y-b.y;redraw()
+})
+for(const event of ['pointerup','pointercancel','lostpointercapture'])svg.addEventListener(event,()=>drag=null)
+$('plus').onclick=()=>zoom(.7);$('minus').onclick=()=>zoom(1.4)
+$('reset').onclick=()=>{view={x:0,y:0,w:W,h:H};redraw()}
+function select(id,focus=true){
+  selected=id;selectedStop=null
+  for(const n of $('transitPins').children)n.classList.remove('selected')
+  for(const n of $('pins').children)n.classList.toggle('selected',Number(n.dataset.id)===id)
+  if(focus){
+    const p=data.pins.find(p=>p.id===id)
+    if(p){const w=650,h=w*H/W;view={x:p.x-w/2,y:p.y-h/2,w,h}}
+  }
+  redraw();renderList()
+}
+function renderList(){
+  const q=$('search').value.trim().toLowerCase(),list=$('list')
+  const category=$('category').value,source=$('source').value
+  const group=p=>['民宿','客栈','住宿'].includes(p.category)?'住宿':['餐厅','咖啡','酒吧'].includes(p.category)?p.category:'其他'
+  const rows=data.points.filter(p=>(zone==='全部'||p.zone===zone)&&(category==='全部'||group(p)===category)&&
+    (source==='全部'||(p.source||'携程')===source||p.additionalSources?.some(s=>s.source===source))&&(!q||(p.name+p.address).toLowerCase().includes(q)))
+  const visible=new Set(rows.map(p=>p.id))
+  for(const n of $('pins').children)n.style.display=visible.has(Number(n.dataset.id))?'':'none'
+  if(selected!==null&&!visible.has(selected)){selected=null;redraw()}
+  $('count').textContent='显示 '+rows.length+' 条 · 圆点为估算位置'
+  list.replaceChildren()
+  for(const p of rows){
+    const row=document.createElement('div');row.className='entry'+(p.id===selected?' selected':'')
+    const title=document.createElement('strong');title.textContent=p.name;row.append(title)
+    const info=document.createElement('small');info.textContent=p.zone+' · '+p.category+' · '+p.address;row.append(info)
+    if(p.locationNote){const note=document.createElement('small');note.textContent=p.locationNote;row.append(note)}
+    const link=document.createElement('a');link.href=p.url;link.target='_blank';link.rel='noopener';link.textContent=(p.source||'携程')+'来源 ↗'
+    link.onclick=e=>e.stopPropagation();row.append(link)
+    for(const s of p.additionalSources||[]){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener';a.textContent=' · '+s.source+' ↗';a.onclick=e=>e.stopPropagation();row.append(a)}
+    if(!p.estimatedWgs84){const no=document.createElement('small');no.textContent='暂无可确认的地图点';row.append(no)}
+    row.onclick=()=>select(p.id);list.append(row)
+  }
+}
+for(const z of ['全部','新村','老村','入口服务区','村区未确认']){
+  const b=document.createElement('button');b.textContent=z;b.classList.toggle('active',z===zone)
+  b.onclick=()=>{zone=z;for(const x of $('filters').children)x.classList.toggle('active',x===b);renderList()}
+  $('filters').append(b)
+}
+$('search').oninput=renderList
+$('category').onchange=renderList;$('source').onchange=renderList
+for(const source of [...new Set(data.points.map(p=>p.source||'携程'))]){
+  const option=document.createElement('option');option.value=source;option.textContent=source;$('source').append(option)
+}
+function setTransitVisible(visible){
+  transitVisible=visible;$('transitPins').style.display=visible?'':'none'
+  $('showTransit').setAttribute('aria-pressed',String(visible));$('showTransit').classList.toggle('active',visible)
+  if(!visible)selectedStop=null
+  redraw()
+}
+function openTransit(){
+  selected=null
+  $('businessPanel').hidden=true;$('transitPanel').hidden=false
+  $('businessTab').classList.remove('active');$('transitTab').classList.add('active')
+  setTransitVisible(true)
+  renderRoute()
+}
+function selectStop(id,focus=true){
+  selected=null;selectedStop=id
+  for(const n of $('pins').children)n.classList.remove('selected')
+  for(const n of $('transitPins').children)n.classList.toggle('selected',n.dataset.stop===id)
+  const s=data.transit.stops.find(s=>s.id===id)
+  if(focus&&s?.point){const w=650,h=w*H/W;view={x:s.point[0]-w/2,y:s.point[1]-h/2,w,h}}
+  redraw();renderRoute()
+}
+function renderRoute(){
+  const route=data.transit.routes.find(r=>r.id===$('route').value)
+  $('routeDescription').textContent=route?route.note+' 虚线只连接连续且有坐标的站点，表示站序，不代表行车轨迹。':'蓝点为有坐标的站点。选择线路查看站序，点击站名定位。'
+  const ids=route?route.stops:data.transit.stops.map(s=>s.id)
+  $('links').replaceChildren()
+  for(const n of $('transitPins').children)n.classList.toggle('other',!ids.includes(n.dataset.stop))
+  if(route){
+    let previous
+    const seen=new Set()
+    for(const id of ids){
+      const next=data.transit.stops.find(s=>s.id===id)?.point
+      if(previous&&next){
+        const segment=[previous.join(' '),next.join(' ')].sort().join('L')
+        if(!seen.has(segment))el('path',{d:'M'+segment},$('links'))
+        seen.add(segment)
+      }
+      previous=next
+    }
+  }
+  const list=$('routeStops');list.replaceChildren()
+  ids.forEach((id,i)=>{
+    const s=data.transit.stops.find(s=>s.id===id);if(!s)return
+    const b=document.createElement('button');b.className='stop-row'+(selectedStop===id?' active':'')
+    b.textContent=(route?(i+1)+'. ':'')+s.name+(s.point?'':' · 坐标待核实')
+    if(s.url){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener';a.textContent=' 高德 ↗';a.onclick=e=>e.stopPropagation();b.append(a)}
+    b.onclick=()=>selectStop(id);list.append(b)
+  })
+  const sources=$('routeSources');sources.replaceChildren()
+  const relevant=route?data.transit.sources.filter(s=>s.id===route.source):data.transit.sources
+  for(const s of relevant){const a=document.createElement('a');a.href=s.url;a.target='_blank';a.rel='noopener';a.textContent=s.title+' ↗';sources.append(a)}
+  redraw()
+}
+for(const r of data.transit.routes){const o=document.createElement('option');o.value=r.id;o.textContent=r.name;$('route').append(o)}
+const all=document.createElement('option');all.value='all';all.textContent='全部站点';$('route').prepend(all);$('route').value='1'
+$('transitNote').textContent=data.transit.note
+$('route').onchange=()=>{selectedStop=null;view=overview();for(const n of $('transitPins').children)n.classList.remove('selected');setTransitVisible(true);renderRoute()}
+$('transitTab').onclick=openTransit
+$('businessTab').onclick=()=>{
+  $('businessPanel').hidden=false;$('transitPanel').hidden=true
+  $('businessTab').classList.add('active');$('transitTab').classList.remove('active')
+  selectedStop=null
+  for(const n of $('transitPins').children)n.classList.remove('selected')
+  redraw()
+}
+$('showTransit').onclick=()=>setTransitVisible(!transitVisible)
+$('date').textContent='地图资料查询于 '+new Date(data.checkedAt).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})+' · 矢量底图、商家与公交资料分层保存'
+new ResizeObserver(redraw).observe(svg)
+setTransitVisible(true);renderRoute()
+redraw();renderList()
+</script></body></html>

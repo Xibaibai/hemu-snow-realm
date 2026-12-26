@@ -1,0 +1,104 @@
+{
+  "checkedAt": "2026-12-24T02:53:39.386Z",
+  "records": [
+    {
+      "name": "乌托邦食喻餐吧",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村围哈拉223号",
+      "source": "高德地图",
+      "url": "https://www.amap.com/place/B0IRB5VOJS",
+      "locationNote": "高德详情页坐标已脱敏，保留地址和来源链接"
+    },
+    {
+      "name": "西域楼兰新疆特色土火锅",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村 · 老韩煸鸡·中国炸鸡(新疆禾木风景区店)南侧",
+      "source": "高德地图",
+      "url": "https://www.amap.com/place/B0MR0UHYHL",
+      "locationNote": "高德详情页坐标已脱敏，保留地址和来源链接"
+    },
+    {
+      "name": "地摊火锅",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村围哈拉319号、325号",
+      "source": "高德地图",
+      "url": "https://www.amap.com/place/B0LK67KBL5",
+      "locationNote": "高德详情页坐标已脱敏，保留地址和来源链接"
+    },
+    {
+      "name": "禾木猛男烤肉",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木乡围哈拉36号、38号",
+      "source": "高德地图",
+      "url": "https://www.amap.com/place/B0M0GSZ9V3",
+      "locationNote": "携程另有围哈拉235号的近似同名记录，门牌不同，疑似重名或信息冲突，现场核实"
+    },
+    {
+      "name": "繁花里餐厅",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村禾木河路79号",
+      "source": "高德地图",
+      "url": "https://www.amap.com/place/B0K1SD8LJX",
+      "locationNote": "高德详情页坐标已脱敏，保留地址和来源链接"
+    },
+    {
+      "name": "鸿潮汕鲜切鸡火锅·脆皮鸡煲(阿勒泰店)",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木哈纳斯蒙古族乡寄宿制中心小学北侧",
+      "source": "高德地图",
+      "url": "https://www.amap.com/place/B0MD7D6DHJ",
+      "locationNote": "高德详情页坐标已脱敏，保留地址和来源链接"
+    },
+    {
+      "name": "疆野云贵川菌汤火锅",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村 · 地摊火锅西侧",
+      "source": "高德地图",
+      "url": "https://www.amap.com/place/B0M69HAOKF",
+      "locationNote": "高德详情页坐标已脱敏，保留地址和来源链接"
+    },
+    {
+      "name": "禾木哞哞小火锅",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村围哈拉247号",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/154586269.html",
+      "locationNote": "携程禾木风景区餐馆列表收录，地图坐标未确认"
+    },
+    {
+      "name": "禾木驴友驿站",
+      "zone": "村区未确认",
+      "category": "餐厅",
+      "address": "禾木村围哈拉312号",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/33699266.html",
+      "locationNote": "携程禾木风景区餐馆列表收录，地图坐标未确认"
+    },
+    {
+      "name": "阿吉汉餐厅",
+      "zone": "老村",
+      "category": "餐厅",
+      "address": "禾木村美丽峰路东哈拉78号",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/153848149.html",
+      "locationNote": "携程禾木风景区餐馆列表收录，地图坐标未确认"
+    },
+    {
+      "name": "伊德堡肥牛火锅(禾木美食街店)",
+      "zone": "老村",
+      "category": "餐厅",
+      "address": "禾木村吉克普林路42号",
+      "source": "携程",
+      "url": "https://you.ctrip.com/yougourmet/restdetail/hemuscenicarea2141910/153735586.html",
+      "locationNote": "携程禾木风景区餐馆列表收录，地图坐标未确认"
+    }
+  ]
+}

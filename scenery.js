@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {createWoodland} from './woodland.js'
 import {water,snowfields} from './valley.js'
-import {houses,bridges,fences,lanterns,trees,terrain,river,shore,lake,road,randomSeed,smooth,clamp,crystals,height} from './land.js'
+import {houses,bridges,fences,lanterns,trees,terrain,river,shore,lake,road,randomSeed,smooth,clamp,crystals,height,inPlaza,trailDistance} from './land.js'
 import {buildVillage} from './village.js'
 import {placeCabins,placeProps} from './cabins.js'
 import {sky} from './sky.js'
@@ -42,6 +42,7 @@ function groundCover(scene,boulders,dressing) {
     batch.get(g).push([part.matrix.clone(),color(c)])
   }
   function stone(x,z,w){
+    if(inPlaza(x,z)||trailDistance(x,z)<1.5+w*.55)return
     const y=terrain(x,z),h=w*(.4+rand()*.48)
     if(boulders){
       stonePart.position.set(x,y,z)
@@ -188,6 +189,8 @@ export function createWorld(scene,cabins=null,forestModels=null,props=null,bould
   const rim=new T.DirectionalLight(0xfff5ef,.59);rim.position.set(3,3,6)
   scene.add(rim)
   const shell=sky(scene),noise=noiseTexture(),map=glowMap()
+  const fogDay=scene.fog.color.clone(),fogDusk=color(0xffc39c),fogNight=color(0x445584)
+  const daylight=sun.color.clone(),evening=color(0xffa559),moon=color(0x9dbafa)
   // Sunlit ice in the air catches the low morning sun.
   const haze=new T.Sprite(new T.SpriteMaterial({map,color:0xffae55,transparent:true,opacity:.38,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,fog:false}))
   haze.scale.set(310,310,1);haze.renderOrder=20
@@ -201,31 +204,70 @@ export function createWorld(scene,cabins=null,forestModels=null,props=null,bould
   }
   const landLOD=snowfields(scene,noise,surfaces,destruction)
   const waterTime=water(scene,noise,surfaces)
-  if(cabins){
-    const renderer=placeCabins(scene,cabins,houses,terrain)
-    buildings?.setRenderer(renderer)
-  }
+  const cabinRenderer=cabins?placeCabins(scene,cabins,houses,terrain):null
+  if(cabinRenderer)buildings?.setRenderer(cabinRenderer)
   if(props)placeProps(scene,props,bridges,lanterns,terrain)
   const dress=dressing?placeDressing(scene,dressing):null
   const village=buildVillage(scene,terrain,houses,bridges,dress?[]:fences,lanterns,!!cabins,!!props)
   const woods=createWoodland(scene,forestModels,trees)
   const rocks=groundCover(scene,boulders,dressing)
   const snow=snowfall(scene,map),gems=pickups(scene,map,dressing)
-  return (dt,t,player,camera,taken,quality)=>{
+  // Reuse the depth texture between nearby frames. Keep the light and its
+  // projection together until the next refresh, including during hit stop.
+  const lightOffset=V(-43,44,-31)
+  let lastShadowTime=-1,lastQuality
+  function lightAt(p,t,quality){
+    const target=sun.target.position
+    const balanced=quality==='balanced'
+    const moved=Math.abs(target.x-p.x)+Math.abs(target.y-p.y)+Math.abs(target.z+3-p.z)
+    const refresh=quality!==lastQuality||quality==='ultra'||t<lastShadowTime||
+      moved>(balanced?.38:.18)||t-lastShadowTime>(balanced?.063:.043)
+    sun.shadow.autoUpdate=false
+    if(!refresh)return
+    if(lastQuality!==quality){
+      const size=balanced?1024:2048
+      if(sun.shadow.mapSize.x!==size){
+        sun.shadow.map?.dispose()
+        sun.shadow.map=null
+        sun.shadow.mapSize.set(size,size)
+        sun.shadow.normalBias=balanced?.061:.037
+      }
+      lastQuality=quality
+    }
+    lastShadowTime=t
+    target.set(p.x,p.y,p.z-3)
+    sun.position.copy(target).add(lightOffset)
+    sun.shadow.needsUpdate=true
+  }
+  function update(dt,t,player,camera,taken,quality){
     shell.position.copy(camera.position)
     shell.material.uniforms.time.value=t
+    const polar=1-smooth(17,67,hypot(player.x+103,player.z+111))
+    const dusk=1-smooth(12,62,hypot(player.x+99,player.z-65))
+    shell.material.uniforms.polar.value=polar
+    shell.material.uniforms.afterglow.value=dusk
+    scene.fog.color.copy(fogDay).lerp(fogDusk,dusk*.72).lerp(fogNight,polar)
+    sun.color.copy(daylight).lerp(evening,dusk).lerp(moon,polar)
+    sun.intensity=2.91-1.91*polar
+    ambient.intensity=1.97-1.25*polar-.28*dusk
+    rim.intensity=.59+.28*polar
+    haze.material.opacity=.38*(1-polar)+dusk*.14
     haze.position.copy(camera.position).add(V(-157,56,-325))
-    sun.target.position.set(player.x,player.y,player.z-3)
-    sun.position.copy(sun.target.position).add(V(-43,44,-31))
-    waterTime.value=t
+    lightAt(player,t,quality)
+    waterTime.time.value=t
+    waterTime.advance(dt,player,quality)
     surfaces.water.offset.x=t*.021
     surfaces.water.offset.y=t*.009
     village(dt,t)
+    cabinRenderer?.cull(camera,player,quality)
     landLOD(camera.position,quality)
     rocks(camera.position,quality)
-    woods(camera.position,t,quality)
+    woods(camera,t,quality,player)
     snow(dt,t,player)
     dress?.(t,taken,player)
     gems(t,taken)
   }
+  update.ripple=waterTime.impact
+  update.resetRipples=waterTime.reset
+  return update
 }

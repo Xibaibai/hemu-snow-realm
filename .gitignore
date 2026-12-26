@@ -3,3 +3,14 @@ dist/*
 !dist/index.html
 .test-run/
 *.log
+Unity/Hemu/[Ll]ibrary/
+Unity/Hemu/[Tt]emp/
+Unity/Hemu/[Oo]bj/
+Unity/Hemu/[Ll]ogs/
+Unity/Hemu/UserSettings/
+Unity/Hemu/MemoryCaptures/
+Unity/Hemu/Recordings/
+Unity/Hemu/.vs/
+Unity/Hemu/*.csproj
+Unity/Hemu/*.sln*
+Unity/Hemu/Builds/
