@@ -48,10 +48,24 @@ function storeOffer(offer){
  if(nav===s.at)nav=null;save();shopTarget=null;toast(s.name.slice(0,15)+' · '+(k==='住店'&&progress.warm>now?'暖身中，深雪减速减轻':k==='餐饮'&&progress.cup?'已带热饮':'足迹 '+progress.book.length+' / '+merchantSigns.length))
  })
 }
-// Lazy search across one-metre cells. Keep navigation independent of frame rate.
+// Walking and navigation share the same river rules. Prefer dry paths and bridges
+// while still allowing a shallow crossing when it makes the route shorter.
+function routeTerrainCost(x,z,pad=.34){
+ if(!inWorld(x,z)||blocked42(x,z,pad))return Infinity
+ if(canCross(x,z))return 1
+ let depth=waterDepth(x,z)
+ return depth>.035?2.2+depth*5:Infinity
+}
+// Ice grows and disappears over time. Quantize its edge to the search grid so
+// a changing crossing invalidates cached paths without rebuilding every frame.
+function routeIceKey(){
+ return flow42.floes.filter(f=>f.life>0).map(f=>[f.start,f.z,Math.floor(f.length*min(1,f.age*1.38))].join(',')).join(';')
+}
+// Lazy search across one-metre cells.
 function route42(site,x=p.x,z=p.z){
  if(!site||x>184)return null
- let c=routeCache
+ let iceKey=routeIceKey(),c=routeCache
+ if(c&&c.iceKey!==iceKey){routeCache=null;c=null}
  if(c&&c.site===site&&c.path.length){
  let i=c.i,best=Infinity
  for(let j=max(0,i-4);j<min(i+20,c.path.length);j++){
@@ -62,7 +76,20 @@ function route42(site,x=p.x,z=p.z){
  let t=c.i
  for(let j=t+1;j<min(c.i+10,c.path.length);j++){
  let [u,v]=c.path[j],free=true
- for(let l=1;l<=14;l++)if(!ok(x+(u-x)*l/14,z+(v-z)*l/14,.14)){free=false;break}
+ // Do not smooth a dry route into a costly river shortcut.
+ let direct=0,previous=0,px=x,pz=z
+ for(let l=1;l<=14;l++){
+  let sx=x+(u-x)*l/14,sz=z+(v-z)*l/14,weight=routeTerrainCost(sx,sz,.14)
+  if(!Number.isFinite(weight)){free=false;break}
+  direct+=hypot(sx-px,sz-pz)*weight;px=sx;pz=sz
+ }
+ for(let k=c.i;k<=j&&free;k++){
+  let [sx,sz]=c.path[k],weight=routeTerrainCost(sx,sz,.14)
+  if(!Number.isFinite(weight)){free=false;break}
+  let [ax,az]=k===c.i?[x,z]:c.path[k-1]
+  previous+=hypot(sx-ax,sz-az)*weight
+ }
+ if(direct>previous*1.08+.3)free=false
  if(!free)break;t=j
  }
  return c.path[t]
@@ -88,19 +115,24 @@ function route42(site,x=p.x,z=p.z){
  let i=pop();if(visited.has(i))continue;visited.add(i)
  let a=X(i),b=Z(i)
  if(hypot(u-a,v-b)<1.9){
- let path=[[u,v]]
+ // Some landmarks have approximate coordinates beside a wall. Stop at the
+ // closest reachable cell if the exact marker is not walkable.
+ let exact=Number.isFinite(routeTerrainCost(u,v,.14))&&Number.isFinite(routeTerrainCost((a+u)/2,(b+v)/2,.14))
+ let path=exact?[[u,v]]:[[a,b]]
  for(let j=i;j!==start;j=parents.get(j))path.push([X(j),Z(j)])
- path.reverse();routeCache={site,path,i:0}
+ path.reverse();routeCache={site,path,i:0,iceKey}
  return path[0]
  }
  for(let j of [1,-1,2400,-2400,2399,2401,-2399,-2401]){
  let k=i+j;if(visited.has(k))continue
- let h=X(k),l=Z(k),diag=h!==a&&l!==b,price=cost.get(i)+(diag?1.414:1)
- if(price>=(cost.get(k)??Infinity)||!ok(h,l,.34)||diag&&!ok((a+h)/2,(b+l)/2,.37))continue
+ let h=X(k),l=Z(k),diag=h!==a&&l!==b,weight=routeTerrainCost(h,l)
+ if(!Number.isFinite(weight)||diag&&!Number.isFinite(routeTerrainCost((a+h)/2,(b+l)/2,.37)))continue
+ let price=cost.get(i)+(diag?Math.SQRT2:1)*weight
+ if(price>=(cost.get(k)??Infinity))continue
  parents.set(k,i);cost.set(k,price);push(k,price+1.42*hypot(h-u,l-v))
  }
  }
- routeCache={site,failed:true,path:[],time:now};return null
+ routeCache={site,failed:true,path:[],time:now,iceKey};return null
 }
 function visit42(target,shop=null){
  if(!target)return

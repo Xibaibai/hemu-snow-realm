@@ -141,7 +141,7 @@ export function makeWater(scene,points,riverX){
  const profile=makeRiverProfile(points),sim=new ShallowWaves(),group=new T.Group(),spray=waterSpray(scene);scene.add(group)
  const causticData=new Uint8Array(CAUSTIC_N*CAUSTIC_N*4),caustic=new T.DataTexture(causticData,CAUSTIC_N,CAUSTIC_N,T.RGBAFormat)
  caustic.wrapS=caustic.wrapT=T.RepeatWrapping;caustic.minFilter=caustic.magFilter=T.LinearFilter;caustic.needsUpdate=true
- const uniforms={uTime:{value:0},uSim:{value:sim.texture},uOrigin:{value:new T.Vector2()},uSun:{value:new T.Vector3(0,1,0)},uDay:{value:1},uFog:{value:new T.Color()},uDensity:{value:0},uSky:{value:null},uHasSky:{value:0},uColor:{value:null},uDepth:{value:null},uVP:{value:new T.Vector2(1,1)},uRef:{value:0},uNear:{value:.15},uFar:{value:530},uProjection:{value:new T.Matrix4()},uProfile:{value:profile.tex},uBounds:{value:new T.Vector4(profile.lo,profile.hi,profile.xmin,profile.span)}}
+ const uniforms={uTime:{value:0},uSim:{value:sim.texture},uOrigin:{value:new T.Vector2()},uSun:{value:new T.Vector3(0,1,0)},uDay:{value:1},uFog:{value:new T.Color()},uDensity:{value:0},uSky:{value:null},uHasSky:{value:0},uColor:{value:null},uDepth:{value:null},uVP:{value:new T.Vector2(1,1)},uRef:{value:0},uSteps:{value:8},uNear:{value:.15},uFar:{value:530},uProjection:{value:new T.Matrix4()},uProfile:{value:profile.tex},uBounds:{value:new T.Vector4(profile.lo,profile.hi,profile.xmin,profile.span)}}
  const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`
  uniform float uTime;uniform sampler2D uSim;uniform vec2 uOrigin;
  varying vec3 vWorld;varying vec3 vView;varying vec2 vXZ;
@@ -149,7 +149,7 @@ export function makeWater(scene,points,riverX){
  vec3 localWave(vec2 p){vec2 uv=(p-uOrigin)/20.;float e=smoothstep(0.,.10,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));return (texture2D(uSim,clamp(uv,0.,1.)).rgb-.5)*vec3(1.2,3.,3.)*e;}
  void main(){vXZ=position.xz;vec3 w=wavesAt(vXZ,uTime)+localWave(vXZ);vWorld=vec3(position.x,${WATER_Y}+w.x,position.z);vec4 v=viewMatrix*vec4(vWorld,1.);vView=v.xyz;gl_Position=projectionMatrix*v;}`,
  fragmentShader:`
- uniform float uTime,uDay,uDensity,uHasSky,uRef,uNear,uFar;uniform vec3 uSun,uFog;
+ uniform float uTime,uDay,uDensity,uHasSky,uRef,uSteps,uNear,uFar;uniform vec3 uSun,uFog;
  uniform sampler2D uSim,uSky,uColor,uDepth,uProfile;uniform vec2 uOrigin,uVP;uniform vec4 uBounds;uniform mat4 uProjection;
  varying vec3 vWorld,vView;varying vec2 vXZ;
  ${waveGL}
@@ -178,6 +178,7 @@ export function makeWater(scene,points,riverX){
   // Screen-space reflections use the opaque depth buffer, with sky fallback.
   if(uRef>.5){vec3 ray=reflect(normalize(vView),vn);float travel=.24;
    for(int i=0;i<12;i++){
+    if(float(i)>=uSteps)break;
     vec3 pos=vView+ray*travel;vec4 clip=uProjection*vec4(pos,1.);
     if(clip.w<=0.)break;
     vec2 at=clip.xy/clip.w*.5+.5;
@@ -217,30 +218,43 @@ export function makeWater(scene,points,riverX){
   let g=new T.BufferGeometry();g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.computeBoundingSphere();g.boundingSphere.radius+=.2
   group.add(new T.Mesh(g,mat))
  }
- let target=null,lastTrace=-Infinity,lastTime=-Infinity,acc=new Float32Array(CAUSTIC_N**2),light=new T.Vector3()
+ let target=null,lastTrace=-Infinity,lastQuality=-1,acc=new Float32Array(CAUSTIC_N**2),light=new T.Vector3()
+ const viewFrustum=new T.Frustum(),viewProjection=new T.Matrix4()
  function tick(dt,time,p,wet){
   uniforms.uTime.value=time
   spray(dt,p,wet)
   if(wet||Math.abs(p.x-riverX(p.z))<24){sim.advance(dt,p.x,p.z,wet,p.vx,p.vz);uniforms.uOrigin.value.set(...sim.origin)}
   else {sim.lastWet=false;sim.lastX=p.x;sim.lastZ=p.z}
  }
- function prepare(renderer,scene,cam,size,sun,day,skyMap){
+ // quality: 0 balanced, 1 smooth, 2 clear. The smooth preset uses sky
+ // reflection and avoids the extra scene render entirely.
+ function prepare(renderer,scene,cam,size,sun,day,skyMap,quality=0){
   light.copy(sun.position).sub(sun.target.position).normalize();uniforms.uSun.value.copy(light)
   uniforms.uDay.value=day;uniforms.uFog.value.copy(scene.fog.color);uniforms.uDensity.value=scene.fog.density
   uniforms.uSky.value=skyMap;uniforms.uHasSky.value=skyMap?1:0
   uniforms.uNear.value=cam.near;uniforms.uFar.value=cam.far;uniforms.uVP.value.copy(size);uniforms.uProjection.value.copy(cam.projectionMatrix)
   let near=Math.abs(cam.position.x-riverX(cam.position.z))<42&&cam.position.z>-1540&&cam.position.z<220
-  if(near&&day>.04&&timeForTrace()-lastTrace>.13){
-   lastTrace=timeForTrace();traceCaustics(uniforms.uTime.value,[light.x,Math.max(.18,light.y),light.z],1.15,CAUSTIC_N,acc)
+  if(near){
+   viewProjection.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+   viewFrustum.setFromProjectionMatrix(viewProjection)
+   near=group.children.some(strip=>viewFrustum.intersectsObject(strip))
+  }
+  const traceInterval=[.35,.8,.13][quality]??.35
+  if(near&&day>.04&&(timeForTrace()-lastTrace>traceInterval||quality!==lastQuality)){
+   lastTrace=timeForTrace();lastQuality=quality;traceCaustics(uniforms.uTime.value,[light.x,Math.max(.18,light.y),light.z],1.15,CAUSTIC_N,acc)
    for(let i=0;i<acc.length;i++){let v=Math.round(clamp(acc[i]/3,0,1)*255);causticData.set([v,v,v,255],i*4)}caustic.needsUpdate=true
   }
   function timeForTrace(){return uniforms.uTime.value}
   uniforms.uRef.value=0
-  if(near){
-   let w=Math.max(1,Math.round(size.x*.55)),h=Math.max(1,Math.round(size.y*.55))
+  uniforms.uSteps.value=quality===2?12:8
+  if(near&&quality!==1){
+   const scale=quality===2?.55:.40
+   let w=Math.max(1,Math.round(size.x*scale)),h=Math.max(1,Math.round(size.y*scale))
    if(!target)target=new T.WebGLRenderTarget(w,h,{depthTexture:new T.DepthTexture(w,h),samples:0})
    if(target.width!==w||target.height!==h)target.setSize(w,h)
-   group.visible=false;renderer.setRenderTarget(target);renderer.render(scene,cam);group.visible=true
+   const previousTarget=renderer.getRenderTarget(),wasVisible=group.visible
+   try{group.visible=false;renderer.setRenderTarget(target);renderer.render(scene,cam)}
+   finally{group.visible=wasVisible;renderer.setRenderTarget(previousTarget)}
    uniforms.uColor.value=target.texture;uniforms.uDepth.value=target.depthTexture;uniforms.uRef.value=1
   }
  }

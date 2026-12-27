@@ -135,7 +135,7 @@ function renderAlpine(){
  }
  pass.quad.material.uniforms.dims.value.copy(size);pass.target.setSize(size.x,size.y)
  let u=pass.quad.material.uniforms;u.invProj.value.copy(cam.projectionMatrixInverse);u.camWorld.value.copy(cam.matrixWorld);u.fogAmount.value=scene.fog.density
- riverWater.prepare(r,scene,cam,size,sun,atmosphere.day.value,worldSky.material.map)
+ riverWater.prepare(r,scene,cam,size,sun,atmosphere.day.value,worldSky.material.map,quality39)
  r.setRenderTarget(pass.target);r.render(scene,cam);r.setRenderTarget(null);r.render(pass.quad,cam)
 }
 function trial(){

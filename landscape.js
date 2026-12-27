@@ -180,12 +180,21 @@ function buildHouses(){
  }
 }
 let hidden42=new Set
+function nearbyBuildings42(x,z,radius){
+ let found=new Set
+ for(let i=Math.floor((x-radius)/12);i<=Math.floor((x+radius)/12);i++)
+ for(let j=Math.floor((z-radius)/12);j<=Math.floor((z+radius)/12);j++){
+  for(let m of grid42.get(i+512*j)||[])if(m.mesh&&m.index!==undefined)found.add(m)
+ }
+ return found
+}
 function tickAtlas(dt){
  stepSurface(dt)
  let next=new Set
  for(let o of districtMeshes){if(!o.boundingSphere)o.computeBoundingSphere();let d=o.boundingSphere.center.distanceTo(focus);o.visible=d<o.boundingSphere.radius+185;o.castShadow=d<o.boundingSphere.radius+38}
  let a=sin(angle),b=cos(angle)
- for(let m of buildings42){
+ // Occlusion can only affect nearby buildings. Reuse the collision grid.
+ for(let m of nearbyBuildings42(p.x,p.z,zoom+20)){
  let x=m.x-p.x,z=m.z-p.z,d=x*a+z*b
  if(d>0&&d<min(zoom,(m.kind>=4?12.6:6.9)*m.h/Math.tan(pitch)+m.d)&&abs(x*b-z*a)<(abs(cos(angle-m.angle))*m.w+abs(sin(angle-m.angle))*m.d+.67)){
  next.add(m)

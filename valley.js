@@ -8,11 +8,33 @@ const totems=[[-1469,-227],[-1470,-243],[-1470,-257],[-1459,-270],[-1476,-262],[
 function height(x,z){return hill(x)+drift(x,z)+relief(x,z)+terrace(x,z)}
 function floorAt(x,z){let d=waterDepth(x,z);return d>.035?max(WATER_Y-d+.04,WATER_Y-.56):height(x,z)+(nearBridge(x,z)?.31:.12)}
 let bus,ride=false,queued=false,station=14,rest=4,travel=0,points=[],board,contest=null,aboardAt=-10,toastEnd=0,nav=null,action,look=false,worldSky,riverWater,spindrift
-let progress={day:1,errand:null,delivered:0,money:8,tea:0,rent:false,fruit:[],best:0,visits:[],sale:0,hat:false}
+let progress={day:1,errand:null,delivered:0,money:8,tea:0,rent:false,fruit:[],best:0,visits:[],sale:0,hat:false,book:[],riverQuest:null}
 const saveKey='hemu.between.2'
-try{Object.assign(progress,JSON.parse(localStorage.getItem(saveKey)||'{}'))}catch{}
+let saveWarning='',badSave=null
+try{
+ let raw=localStorage.getItem(saveKey),data=raw?JSON.parse(raw):{}
+ if(!data||typeof data!=='object'||Array.isArray(data))throw Error('invalid save')
+ // Keep optional fields from earlier versions while checking the fields used by the game.
+ for(let [k,v] of Object.entries(data)){
+  if(['__proto__','constructor','prototype'].includes(k))continue
+  let valid=true
+  if(['day','delivered','money','tea','best','sale','crystals','perfect'].includes(k))valid=Number.isFinite(v)&&v>=0
+  if(k==='day')valid=valid&&v>=1&&Number.isInteger(v)
+  if(k==='tea')valid=valid&&Number.isInteger(v)&&v<=2
+  if(['rent','hat','cup','crown'].includes(k))valid=typeof v==='boolean'
+  if(['fruit','visits','book'].includes(k))valid=Array.isArray(v)&&v.every(n=>Number.isInteger(n)&&n>=0)
+  if(k==='errand')valid=v===null||typeof v==='object'&&Number.isInteger(v.id)&&v.id>=0&&v.id<4
+  if(k==='lastRun')valid=v===null||typeof v==='object'&&Number.isFinite(v.time)&&v.time>=0
+  if(k==='riverQuest')valid=v===null||Number.isInteger(v)&&v>=0&&v<=4
+  if(valid)progress[k]=v;else saveWarning='部分存档数据无效，已使用默认值'
+ }
+}catch{saveWarning='存档读取失败，已使用默认进度';try{badSave=localStorage.getItem(saveKey)}catch{}}
 progress.warm=0
-function save(){try{localStorage.setItem(saveKey,JSON.stringify(progress))}catch{}}
+function save(){try{
+ if(badSave!==null){localStorage.setItem(saveKey+'.recovery',badSave);badSave=null}
+ localStorage.setItem(saveKey,JSON.stringify(progress))
+ }catch{if(typeof toast==='function')toast('存档保存失败，请检查浏览器存储权限')}
+}
 function toast(s){$('notice').textContent=s;toastEnd=now+3.4;$('notice').hidden=false}
 const signs=[]
 function marker(parent,s,x,y,z,size=3,color='#154559'){
@@ -100,7 +122,7 @@ function interact(){
  function offer(str,run){if(!fn){text=str;fn=run}}
  if(ride)offer((queued?'下一站下车':boardChoice>=0?'已预约 '+stops[boardChoice][2]+' · E 改下一站':rest>0&&now-aboardAt>1.55?'E 下车':'E 预约下车')+' · '+stops[station][2]+' → '+stops[nextStop()][2],()=>{if((rest>0||travel===0)&&now-aboardAt>1.55){disembark()}else {queued=!queued;boardChoice=-1}})
  if(lift)offer('吉克普林 · '+Math.ceil(25-lift.t)+' 秒抵达山顶',()=>{})
- if(!ride&&!lift&&!contest&&!battle){dailyOffer(offer);if(shopTarget&&D(...shopTarget)<3.3)storeOffer(offer)}if(!contest&&!ride&&!lift&&D(65,6)<5.6)offer((upper?'1 索 · 山顶 约 2.9 km':'2 / 3 索 · 山脊 约 1.9 km')+'　Q 换线 · E 乘坐',mountLift)
+ if(!ride&&!lift&&!contest&&!battle){riverQuestOffer(offer);dailyOffer(offer);if(shopTarget&&D(...shopTarget)<3.3)storeOffer(offer)}if(!contest&&!ride&&!lift&&D(65,6)<5.6)offer((upper?'1 索 · 山顶 约 2.9 km':'2 / 3 索 · 山脊 约 1.9 km')+'　Q 换线 · E 乘坐',mountLift)
  if(D(0,-65)<10)offer('E 挑战霜角 · 南撤可脱战',beginDuel)
  if(!battle&&D(0,-65)<16&&D(0,-65)>=10)offer('E 林缘练习 · 深入北侧可挑战雪兽',()=>{for(let [i,b]of animals.entries())Object.assign(b,{x:i*3-3,z:-55,hp:6,dead:0,stun:0})})
  if(contest)offer(contest.wild?wildHUD():skiHUD(),()=>{})
@@ -153,7 +175,7 @@ function track(dt){
  interact()
  if(now>toastEnd)$('notice').hidden=true
  if(nav&&!ride&&D(nav[0],nav[1])<3){if(tripGoal===nav)tripGoal=null;if(homeward&&nav===stops[11])nav=stops[10];else if(homeward&&nav===stops[10])nav=stops[2];else if(homeward&&nav===stops[2]){nav=destinations[28];homeward=false}else nav=null}
- let task=nav||(progress.tea===1?sites[3]:null)
+ let task=nav||riverQuestTarget()||(progress.tea===1?sites[3]:null)
  let name=destinations.filter(([x,z])=>D(x,z)<10).sort(([x,z],[a,b])=>D(x,z)-D(a,b))[0]?.[2]|| (district42(p.x,p.z))
  $('status').textContent=lift?'吉克普林 · 缆车':ride?(service+1)+' 路 · '+stops[station][2]:'禾木 · '+name
  $('task').textContent='第 '+progress.day+' 天　'+progress.money+' 雪币　松果 '+(progress.fruit.length-progress.sale)+'/8　'+(progress.cup?'热奶茶':progress.rent?'已租单板':'自由探索')

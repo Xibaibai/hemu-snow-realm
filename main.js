@@ -183,11 +183,30 @@ function cast(k){
  p.face=atan2(aim.x,aim.z)
  if(window.capture)log.push([window.frameNo,k]);else{let a=new Audio(audio[k]||audio.t);a.volume=.42;a.play().catch(()=>{})}
 }
+const qualityKey='hemu.quality.1',qualityNames=['均衡','流畅','清晰']
+function setQuality(q,notify=false){
+ if(!Number.isInteger(q)||q<0||q>2)return
+ quality39=q
+ for(let b of document.querySelectorAll('[data-quality]'))b.setAttribute('aria-pressed',String(Number(b.dataset.quality)===q))
+ $('qualityDescription').textContent=['兼顾细节与流畅度。','降低渲染开销，适合较慢的设备。','优先保留水面与场景细节。'][q]
+ if(notify){
+  try{localStorage.setItem(qualityKey,String(q))}catch{toast('画质设置无法保存，请检查浏览器存储权限')}
+  const badge=$('quality');badge.hidden=false;badge.textContent=qualityNames[q]+' · F2';clearTimeout(badge.timer);badge.timer=setTimeout(()=>badge.hidden=true,1600)
+ }
+}
+function initSettings(){
+ let q=0;try{let saved=localStorage.getItem(qualityKey);if(saved!==null&&/^[012]$/.test(saved))q=Number(saved)}catch{}
+ setQuality(q)
+ const panel=$('settingsPanel')
+ $('settingsBtn').onclick=()=>{keys.clear();drag=null;panel.showModal()}
+ $('settingsClose').onclick=()=>panel.close()
+ panel.onclose=()=>{keys.clear();drag=null}
+ for(let b of document.querySelectorAll('[data-quality]'))b.onclick=()=>setQuality(Number(b.dataset.quality),true)
+}
 onkeydown=e=>{
- if(e.target.tagName==='INPUT'){if(e.key==='Escape')toggle();return}if(e.key==='F2'){e.preventDefault();if(!e.repeat){
-  quality39=(quality39+1)%3
-  const badge=$('quality');badge.hidden=false;badge.textContent=['均衡','流畅','清晰'][quality39]+' · F2';clearTimeout(badge.timer);badge.timer=setTimeout(()=>badge.hidden=true,1600)
- }return}
+ if(e.key==='F2'){e.preventDefault();if(!e.repeat)setQuality((quality39+1)%3,true);return}
+ if($('settingsPanel').open)return
+ if(e.target.tagName==='INPUT'){if(e.key==='Escape')toggle();return}
  enableSound();if(e.repeat||e.ctrlKey||e.altKey)return
  let k=e.key.toLowerCase();if(k==='y'&&battle&&$('chart').hidden){beginDuel();return}if(battle){e.preventDefault();if(k==="j")keys.add(k);combatKey(k);return}if(k===' '&&contest)e.preventDefault();if(trailKeys(k))return;keys.add(k)
  if('rftjuio'.includes(k))cast(k)
@@ -262,7 +281,7 @@ function updateFx(){
  }
 }
 function step(dt){
- if(!$('chart').hidden)return;if(battle?.pause||battle?.end)return;if(battle?.freeze>0){let gap=min(dt,battle.freeze);battle.freeze-=gap;dt-=gap;if(dt<.00001)return}now+=dt;cool-=dt;track(dt);if(battle)fight(dt)
+ if(!$('chart').hidden||$('settingsPanel').open)return;if(battle?.pause||battle?.end)return;if(battle?.freeze>0){let gap=min(dt,battle.freeze);battle.freeze-=gap;dt-=gap;if(dt<.00001)return}now+=dt;cool-=dt;track(dt);if(battle)fight(dt)
  let x=+keys.has('d')-keys.has('a'),z=+keys.has('s')-keys.has('w'),l=(keys.has('shift')?8.2:5.4)/max(1,hypot(x,z)),s=sin(angle),c=cos(angle)
  if(!battle&&!contest&&!ride&&!lift)l*=powderSpeed()*snowPace();if(lift||ride||contest||battle&&(battle.end||p.down||p.roll)){x=z=0;l=0}let m=p.action
  if(m){l*=.32;m.age+=dt;if(!m.cast&&m.age>m.hit){m.cast=true;vfx()}if(m.age>m.duration)p.action=null}
@@ -303,6 +322,7 @@ function step(dt){
 }
 /*VALLEY*/
 async function init(){
+ initSettings()
  let [im,road]=await Promise.all([atlas,street].map(async src=>{let i=new Image;i.src=src;await i.decode();return i}))
  ;[wood,slate,rock,lime,oak]=[0,1,2,3,4].map((v)=>mat(im,v%2,(v>>1)%2,im.width/2,[0xd2b596,0xb3c0d3,0xb4b0b2,0xfff3e7,0x896f67][v]))
  slate.map.center.set(.5,.5);slate.map.rotation=A;slate.map.repeat.set(1.32,1.54);paving(road)
@@ -326,7 +346,9 @@ async function init(){
  draw(.016)
  prepareSpells()
  document.querySelector('#load').remove()
+ if(saveWarning)toast(saveWarning)
  window.probe={atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
+ Object.assign(window.probe,{riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
  if(!window.capture){let last=performance.now();function frameLoop(t){draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}
 }
 init().catch(e=>{console.error(e.stack);document.querySelector('#load').textContent=e.message})

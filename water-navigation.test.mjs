@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+
+// The game bundles this shared-scope module into the offline entry point.
+const source=readFileSync(new URL('./atlas42.js',import.meta.url),'utf8')
+const navigation=source.slice(source.indexOf('function routeTerrainCost'),source.indexOf('function visit42'))
+function fixture(corridor=false){
+ const flow42={floes:[]}
+ const ctx={flow42,routeCache:null,now:0,p:{x:-3,z:0},min:Math.min,max:Math.max,hypot:Math.hypot,
+  inWorld:(x,z)=>Math.abs(x)<=5&&Math.abs(z)<=(corridor?.1:5),blocked42:()=>false,
+  canCross:(x,z)=>Math.abs(x)>.49||Math.abs(z)>2.5||flow42.floes.some(f=>f.life>0),
+  waterDepth:(x,z)=>Math.abs(x)<=.49&&Math.abs(z)<=2.5?.9:0}
+ runInNewContext(navigation,ctx)
+ return ctx
+}
+
+test('a dry crossing is preferred over a deep shortcut',()=>{
+ const g=fixture(),goal=[3,0,'goal']
+ assert(g.route42(goal))
+ assert(g.routeCache.path.some(([,z])=>Math.abs(z)>=3))
+})
+test('walkable water remains available when there is no dry route',()=>{
+ const g=fixture(true),goal=[3,0,'goal']
+ assert(g.route42(goal))
+ assert(g.routeCache.path.some(([x])=>x===0))
+})
+test('creating or removing ice invalidates cached routes',()=>{
+ const g=fixture(true),goal=[3,0,'goal']
+ g.route42(goal);const original=g.routeCache
+ g.flow42.floes.push({start:0,z:0,length:20,age:1,life:5})
+ g.route42(goal);const frozen=g.routeCache
+ assert.notEqual(original,frozen)
+ g.flow42.floes[0].life=0;g.route42(goal)
+ assert.notEqual(frozen,g.routeCache)
+})

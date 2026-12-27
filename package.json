@@ -1,13 +1,15 @@
 {
   "name": "hemu-snow-realm",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node build.mjs && node serve.mjs",
     "build": "node prepare-map.mjs && node build.mjs",
-    "test": "node water-test.mjs && node water-browser.cjs && node access-test.cjs && node atlas-test.cjs && node ice-test.cjs && node element-test.cjs && node life-test.cjs && node trip.cjs",
-    "test:browser": "node access-test.cjs && node atlas-test.cjs"
+    "test": "npm run build && npm run test:unit && npm run test:browser",
+    "test:unit": "node water-test.mjs && node --test water-navigation.test.mjs river-quest.test.mjs",
+    "test:browser": "node water-browser.cjs && node access-test.cjs && node atlas-test.cjs && node ice-test.cjs && node element-test.cjs && node life-test.cjs && node trip.cjs && node settings-test.cjs && node river-quest-browser.cjs",
+    "bench": "npm run build && node performance-test.cjs"
   },
   "dependencies": {
     "three": "0.170.0"
