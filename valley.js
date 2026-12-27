@@ -1,369 +1,168 @@
-import * as T from 'three'
-import {terrain,trees,houses,fences,lanterns,bridges,river,road,clamp,smooth,fixtures,trailDistance,shore,lake,height,randomSeed} from './land.js'
+const $=id=>document.getElementById(id),limit=(v,l,h)=>Math.min(h,Math.max(l,v)),D=(x,z)=>hypot(x-p.x,z-p.z)
+const OX=-1320,OZ=-115,INX=-951,INZ=-759
+const centerShop=(x,z,name)=>[OX+x,OZ+z,name]
+const stops=atlas42.stops
+const crossings=atlas42.roads.filter(a=>a.name?.endsWith('桥')).map(a=>{let [[x,z],[u,v]]=a.path;return [(x+u)*.5,(z+v)*.5,a.name,atan2(u-x,v-z),hypot(x-u,z-v)]})
+const sites=[centerShop(0,-4.5,'奶茶铺'),centerShop(-4.6,-3.6,'雪具店'),centerShop(5.3,-3.4,'山货铺'),[-1460,-451,'哈登观景台'],crossings[1].slice(0,3),crossings[0].slice(0,3),[174,-40,'雪道起点'],[62,-40,'雪场缆站'],[-1470,-251,'河西桦林']]
+const totems=[[-1469,-227],[-1470,-243],[-1470,-257],[-1459,-270],[-1476,-262],[-951,-745],[-950,-765],[-950,-751]]
+function height(x,z){return hill(x)+drift(x,z)+relief(x,z)+terrace(x,z)}
+function floorAt(x,z){return height(x,z)+(nearBridge(x,z)?.31:.12)}
+let bus,ride=false,queued=false,station=14,rest=4,travel=0,points=[],board,contest=null,aboardAt=-10,toastEnd=0,nav=null,action,look=false,worldSky,riverMesh,spindrift
+let progress={day:1,errand:null,delivered:0,money:8,tea:0,rent:false,fruit:[],best:0,visits:[],sale:0,hat:false}
+const saveKey='hemu.between.2'
+try{Object.assign(progress,JSON.parse(localStorage.getItem(saveKey)||'{}'))}catch{}
+progress.warm=0
+function save(){try{localStorage.setItem(saveKey,JSON.stringify(progress))}catch{}}
+function toast(s){$('notice').textContent=s;toastEnd=now+3.4;$('notice').hidden=false}
+const signs=[]
+function marker(parent,s,x,y,z,size=3,color='#154559'){
+ const el=document.createElement('canvas');el.width=512;el.height=112;let ctx=el.getContext('2d')
+ ctx.fillStyle=color;ctx.fillRect(0,0,512,112);ctx.lineWidth=5;ctx.strokeStyle='#ffd496';ctx.strokeRect(6,6,500,100)
+ ctx.font='bold '+min(70,460/s.length)+'px Microsoft YaHei';ctx.fillStyle='#fff2c8';ctx.textAlign='center';ctx.fillText(s,256,80)
+ let tex=new T.CanvasTexture(el);tex.colorSpace=T.SRGBColorSpace
+ let o=new T.Sprite(new T.SpriteMaterial({map:tex}));parent.add(o);o.position.set(x,y,z);o.scale.set(size,size*112/512,1);signs.push(o);return o
+}
+function terrain(){
+ scene.fog.density=.0054;cam.far=530;cam.updateProjectionMatrix()
+ let panorama=new T.TextureLoader().load(skyURL);panorama.colorSpace=T.SRGBColorSpace;panorama.wrapS=T.RepeatWrapping;panorama.repeat.x=2
+ worldSky=new T.Mesh(new T.CylinderGeometry(258,258,209,96,1,true),new T.MeshBasicMaterial({map:panorama,side:T.BackSide,fog:false,depthWrite:false}));worldSky.renderOrder=-5;scene.add(worldSky)
+ buildLand()
+ let dust=new T.BufferGeometry;dust.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:15000},()=>rand()*56-28),3))
+ spindrift=new T.Points(dust,new T.PointsMaterial({color:0xffffff,size:.057,transparent:true,opacity:.85}));scene.add(spindrift)
+}
+function forest(){
+ const templates=[]
+ for(let i=0;i<6;i++){
+ let f=new Form,h=6+rand()*3
+ if(i<4){
+ let a=[0,0,0]
+ for(let j=1;j<=9;j++){
+ let b=[sin(j*.66+i)*.19,j*h/9,j*.04]
+ f.stick(a,b,.193-j*.014,0xf8eee0,.89)
+ for(let k=0;k<3;k++){let t=rand();f.box(a[0]+t*(b[0]-a[0]),a[1]+t*h/9,a[2]+.02,.26-j*.013,.044+rand()*.06,.32-j*.021,0x3e3942,rand()*4)}
+ if(j>=3)for(let side of [-1,1]){
+ let angle=side*1.58+rand()*2+j*2.3,L=.72+rand()*1.11
+ let end=[b[0]+L*sin(angle),b[1]+.9+rand(),b[2]+L*cos(angle)]
+ f.stick(a,end,.071,0x433640,.23,5)
+ for(let n=0;n<3;n++){
+ let e=[end[0]+rand()-.5,end[1]+rand()*.95,end[2]+rand()-.5]
+ f.stick(end,e,.023,0x514450,.2,4)
+ if(n===0||rand()<.3)f.rock(...e,.46,.17,.4,i===2?0xf6b448:0xecf7ff,rand()*4)
+ }}
+ a=b}
+ }else{
+ spruce(f,h,i,true) }
+ let src=f.mesh(null),count=i<4?113:173,tiles={}
+ let m=new T.Object3D
+ for(let n=0;n<count;){
+ let a=i<4?[[ -1470,-252],[-1340,111],[-930,-784],[-1024,-591]][n%4]:[rand()*1690-1680,rand()*1210-1120]
+ let x=a[0]+(rand()-.5)*110,z=a[1]+(rand()-.5)*110
+ if(i<4&&n>=51){z=-740+rand()*826;x=riverX(z)-11-rand()*19}
+ if(!inWorld(x,z)||!clearSite(x,z,1.4)||x>-110||riverAt(x,z)<10||hypot(x-OX,z-OZ)<25||hypot(x-INX,z-INZ)<24)continue
+ m.position.set(x,height(x,z),z);m.rotation.y=rand()*6;m.scale.setScalar(.73+rand()*.46);m.updateMatrix();;(tiles[Math.floor(x/36)+","+Math.floor(z/36)]??=[]).push(m.matrix.clone());n++
+ walls.push({x,z,w:.31,d:.31,angle:0})
+ }
+ for(let tile of Object.values(tiles)){let trees=new T.InstancedMesh(src.geometry,src.material,tile.length);tile.forEach((m,j)=>{trees.setMatrixAt(j,m);trees.setColorAt(j,tint37);grove.push({x:m.elements[12],z:m.elements[14],tree:trees,j})});trees.castShadow=trees.receiveShadow=true;scene.add(trees)}
+ }
+}
+function setupTown(){
+ terrain();forest();alpine()
+ for(let [i,[x,z,n]] of sites.entries()){
+ if(i>2)break
+ let o=group(scene,x,0,z);marker(o,n,0,3.35,0,2.88,['#8b3721','#145277','#486034'][i])
+ for(let j=-3;j<=3;j++)box(o,j%2?snow:[0xc74b25,0x216590,0x417b54][i],j*.45,2.63,0,.45,.12,1.42).rotation.x=.22
+ for(let s of [-1,1])cyl(o,wood,s*1.49,1.26,0,.06,2.52)
+ box(o,wood,0,.53,0,2.88,.97,.64)
+ for(let j=-2;j<=2;j++){if(i===1)box(o,j%2?0xbfe7fe:0xe04822,j*.48,1.21,.47,.23,2.19,.09).rotation.z=.12
+ else cyl(o,i?0xe79b2c:0xf6cc9b,j*.49,1.2,.05,.17,.37)}
+ bake(o);walls.push({x,z,w:1.62,d:.55,angle:0})
+ }
+ buildTransit()
+ buildSlope();buildWild()
+ for(let [i,[x,z]] of totems.entries()){
+ let o=group(scene,x,height(x,z),z);mesh(o,new T.OctahedronGeometry(.48),new T.MeshBasicMaterial({color:0xff893d}),0,0,0);glow(o,0,0,0,2.1,0xffc33b,.91);points.push(o)
+ }
+ for(let i=0;i<6;i++)lantern(-34+i*6,0+(i%2?3.4:-3.4))
+ sun.shadow.camera.far=94;scene.add(sun.target)
+}
+function platform(i){return platforms[i]}
+const gates=[-40,-44,-39,-35.8,-41.7,-38]
+function relocate(x,z){p.x=x;p.z=z;p.vx=p.vz=0;focus.set(x,height(x,z)+2.8,z)}
+function go(i){
+ if(ride){queued=true;return}
+ if(i<0)return
+ boardChoice=-1;queued=false;tripGoal=nav&&!stops.includes(nav)?nav:null;service=selected(i);leg=lines[service].indexOf(i);nav=null;aboardAt=now;station=i;rest=1.45;travel=0;ride=true;keys.clear();look=false;pitch=.56;zoom=26
+ toast('已上车 · E 预约下一站下车')
+}
+function interact(){
+ let text='',fn=null
+ function offer(str,run){if(!fn){text=str;fn=run}}
+ if(ride)offer((queued?'下一站下车':boardChoice>=0?'已预约 '+stops[boardChoice][2]+' · E 改下一站':rest>0&&now-aboardAt>1.55?'E 下车':'E 预约下车')+' · '+stops[station][2]+' → '+stops[nextStop()][2],()=>{if((rest>0||travel===0)&&now-aboardAt>1.55){disembark()}else {queued=!queued;boardChoice=-1}})
+ if(lift)offer('吉克普林 · '+Math.ceil(25-lift.t)+' 秒抵达山顶',()=>{})
+ if(!ride&&!lift&&!contest&&!battle){dailyOffer(offer);if(shopTarget&&D(...shopTarget)<3.3)storeOffer(offer)}if(!contest&&!ride&&!lift&&D(65,6)<5.6)offer((upper?'1 索 · 山顶 约 2.9 km':'2 / 3 索 · 山脊 约 1.9 km')+'　Q 换线 · E 乘坐',mountLift)
+ if(D(0,-65)<10)offer('E 挑战霜角 · 南撤可脱战',beginDuel)
+ if(!battle&&D(0,-65)<16&&D(0,-65)>=10)offer('E 林缘练习 · 深入北侧可挑战雪兽',()=>{for(let [i,b]of animals.entries())Object.assign(b,{x:i*3-3,z:-55,hp:6,dead:0,stun:0})})
+ if(contest)offer(contest.wild?wildHUD():skiHUD(),()=>{})
+ for(let [i,[x,z]] of stops.entries())if(D(...platform(i))<5.2||D(x,z)<4.8)offer('E 乘 '+(selected(i)+1)+' 路 · '+stops[i][2]+' · 可选 '+linesAt(i).map(j=>j+1).join('/'),()=>go(i))
+ if(D(...sites[3])<6)offer(progress.tea===1?'E 交付热奶茶 · 奖励 16 雪币':'E 远眺禾木村',()=>{
+ if(progress.tea===1){progress.money+=16;progress.tea=2;save();toast('奶茶还是热的！收到 16 雪币')}
+ angle=-A;pitch=.11;zoom=16;look=true})
+ if(D(62,-40)<6)offer('E 乘缆车直达起滑点',summit)
+ if(D(174,-40)<5)offer(progress.rent?'E 开始滑降　·　A / D 换刃':'E 现场租板 · 5 雪币',()=>{if(!progress.rent)rent();else startRun()})
+ if(D(OX-4.5,OZ+8)<2.5&&!ride&&!contest)offer('E 回家休息至次日清晨',()=>{climate.hour=8;nextMorning()})
+ if(D(...sites[0])<4&&!openShop())offer('奶茶铺 · 07–21 时营业',()=>toast('明早七点开门'));if(D(...sites[0])<4)offer('E 热奶茶 · 2 雪币 · 去美食街乘车',()=>{if(progress.cup){nav=stops[0];return toast('奶茶还热着 · 3 路前往雪场')}if(progress.money<2)return toast('雪币不足 · 山货铺可卖松果');progress.money-=2;progress.cup=true;save();nav=stops[0];toast('热奶茶到手 · 美食街乘 3 路到雪场接驳')})
+ if(D(...sites[1])<3.2)offer(progress.rent?'E 雪道指路':'E 租单板 · 5 雪币',rent)
+ if(D(...sites[2])<3.2&&!openShop())offer('山货铺 · 07–21 时营业',()=>toast('早上七点再来吧'));if(D(...sites[2])<3.2)offer('E 售出松果 · 每颗 3 雪币',()=>{
+ let q=progress.fruit.length-progress.sale;if(!q){nav=sites[8];toast('到两片白桦林寻找金色松果');return}
+ progress.sale+=q;progress.money+=3*q;save();toast('山货铺收下 '+q+' 颗松果，获得 '+3*q+' 雪币')})
+ if(!ride&&!lift&&!contest&&!battle){
+ storeOffer(offer)
+ if(!fn&&riverAt(p.x,p.z)<13.6&&!nearBridge(p.x,p.z))text=frozen42(p.x,p.z)?'桥面湿滑 · T 导电 · F 融冰':'禾木河　R 凝结冰桥'
+ }action=fn;$('hint').hidden=!text;$('hint').textContent=text
+}
+function rent(){if(!progress.rent){if(progress.money<5)return toast('雪币不足 · 到访新店可获得雪币');progress.money-=5;progress.rent=true;save();toast('单板已租好，去滑雪场站旁的缆站')};nav=sites[7]}
+const inn=[INX,INZ,'松烟客栈'],dispatch=centerShop(1,8,'委托板');const destinations=[...sites,...stops,[0,-59,'霜角领地'],centerShop(-4.5,8,'家'),[65,6,'吉克普林'],inn,dispatch]
+function toggle(){
+ let el=$('chart');el.hidden=!el.hidden;keys.clear();drag=null
+ if(el.hidden)return
+ openAtlas()
+ stampsUI()
+}
+$('mapbtn').onclick=$('close').onclick=toggle
+function trailKeys(k){
+ if(k==='m'&&(contest||lift)){toast('抵达后可打开地图');return true}if(k==='m'||k==='escape'&&!$('chart').hidden){toggle();return true}
+ if(!$('chart').hidden)return true
+ if(k==='p'&&!ride&&!contest){stamp();return true}if(k==='n'){advance();return true}if(k==='c'){weatherChange();return true}if(k==='e'){interact();action?.();return true}
+ if(k==='v'){look=!look;pitch=look?.125:.82;zoom=look?18:29;return true}
+ if(lift)return true;if(k==='q'&&!contest&&!ride&&D(65,6)<5.6){upper=!upper;interact();return true}if('123'.includes(k)&&!ride){choice=Number(k)-1;toast(k+' 路 · '+lines[choice].map(i=>stops[i][2]).join(' → '));return true}
+ if(contest?.wild&&'ruf'.includes(k)){wildCast(k);return true}
+ if(contest)return !['a','d','w','s',' '].includes(k)
+ if(ride)return true
+ return false
+}
+const route=route42
+function track(dt){
+ rideLine(dt);mountainTick(dt);ski(dt);snowFX(dt)
+ cat.root.visible=!ride&&!lift;
+ for(let [i,o] of points.entries()){
+ o.visible=!progress.fruit.includes(i);if(!o.visible)continue
+ o.position.y=height(o.position.x,o.position.z)+1.1+.19*sin(now*3+i);o.rotation.y=now*2
+ if(!ride&&D(o.position.x,o.position.z)<1.91){progress.fruit.push(i);save();toast('拾到金松果 · 可带去山货铺出售')}
+ }
+ interact()
+ if(now>toastEnd)$('notice').hidden=true
+ if(nav&&!ride&&D(nav[0],nav[1])<3){if(tripGoal===nav)tripGoal=null;if(homeward&&nav===stops[11])nav=stops[10];else if(homeward&&nav===stops[10])nav=stops[2];else if(homeward&&nav===stops[2]){nav=destinations[28];homeward=false}else nav=null}
+ let task=nav||(progress.tea===1?sites[3]:null)
+ let name=destinations.filter(([x,z])=>D(x,z)<10).sort(([x,z],[a,b])=>D(x,z)-D(a,b))[0]?.[2]|| (district42(p.x,p.z))
+ $('status').textContent=lift?'吉克普林 · 缆车':ride?(service+1)+' 路 · '+stops[station][2]:'禾木 · '+name
+ $('task').textContent='第 '+progress.day+' 天　'+progress.money+' 雪币　松果 '+(progress.fruit.length-progress.sale)+'/8　'+(progress.cup?'热奶茶':progress.rent?'已租单板':'自由探索')
+ if(task&&!ride&&!contest&&!lift&&!battle){
+ let [x,z,n]=task,[a,b]=D(x,z)<4?task:route(task)||task,q=atan2(a-p.x,b-p.z)-angle
+ $('guide').innerHTML='<span style="transform:rotate('+(PI-q)+'rad)">▲</span>'+n+' '+Math.round(D(x,z))+' m'
+ $('guide').style.cssText='left:'+(50+sin(q)*32)+'%;top:'+(48+cos(q)*29)+'%'
+ }else $('guide').textContent=''
+ sun.position.set(p.x-17,height(p.x,p.z)+24,p.z+12);sun.target.position.set(p.x,height(p.x,p.z),p.z)
+ riverMesh.material.color.setHex(climate.dark>.55?0x216586:0x328fa1)
 
-const {abs,min,max,hypot,ceil,PI}=Math
-const span=432
-const clocks=new WeakMap()
-function clock(scene){
-  if(!clocks.has(scene))clocks.set(scene,{value:0})
-  return clocks.get(scene)
 }
 
-function maskTexture(data,w,h){
-  const tex=new T.DataTexture(data,w,h,T.RedFormat)
-  tex.minFilter=tex.magFilter=T.LinearFilter
-  tex.needsUpdate=true
-  return tex
-}
-
-// Bake shelter under the eaves, branches, trunks and posts once in world space.
-// One single-channel lookup also works with dynamic shadows disabled.
-function contactMap(){
-  const n=2048,scale=n/span,data=new Uint8Array(n*n)
-  function stamp(x,z,r,strength,w=0,d=0,c=1,s=0){
-    const u=(x+span/2)*scale-.5,v=(z+span/2)*scale-.5
-    const extent=(r+w+d)*scale
-    const x0=max(0,ceil(u-extent)),x1=min(n-1,u+extent)
-    const z0=max(0,ceil(v-extent)),z1=min(n-1,v+extent)
-    for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
-      const dx=(i-u)/scale,dz=(j-v)/scale
-      const a=max(0,abs(c*dx-s*dz)-w),b=max(0,abs(s*dx+c*dz)-d)
-      const falloff=1-(a*a+b*b)/(r*r)
-      if(falloff>0){
-        const k=j*n+i
-        data[k]+=(255-data[k])*falloff*falloff*strength
-      }
-    }
-  }
-  for(const {x,z,h,type} of trees){
-    stamp(x,z,h*.31,type?.21:.39)
-    stamp(x,z,h*.11,.87)
-  }
-  for(const {x,z,scale,c,s} of houses)stamp(x,z,1.87,.84,4.1*scale,3.32*scale,c,s)
-  for(const [x,z,w,d] of fixtures)stamp(x,z,1.16,.78,w,d)
-  for(const [x,z] of lanterns)stamp(x,z,.79,.88)
-  for(const [a,b,c,d] of fences){
-    const steps=ceil(hypot(c-a,d-b)/2.75)
-    for(let i=0;i<=steps;i++)stamp(a+(c-a)*i/steps,b+(d-b)*i/steps,.65,.77)
-  }
-  for(const {x,z,width,length} of bridges)stamp(x,z,1,.78,width*.45,length*.47)
-  return maskTexture(data,n,n)
-}
-
-export function snowfields(scene,noise,surfaces,destruction=null){
-  const snow=new T.MeshStandardMaterial({vertexColors:true,roughness:.81,
-    normalMap:surfaces.snow,normalScale:new T.Vector2(.52,.52)})
-  const contact=contactMap()
-  snow.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{
-      grain:{value:noise},rockMap:{value:surfaces.rock},rockNormals:{value:surfaces.rockNormal},
-      contact:{value:contact},winterTime:clock(scene)
-    })
-    const varying='varying vec3 land; varying vec3 ground;\n'
-    s.vertexShader=varying+'attribute vec2 roadOffset;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      land=position;
-      ground=vec3(1.-normal.y,roadOffset);
-    `)
-    s.fragmentShader=varying+`
-      uniform sampler2D grain, rockMap, rockNormals, contact;
-      uniform float winterTime;
-    `+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 p=land.xz;
-      float shelter=texture2D(contact,p/${span}.+.5).r;
-      // Coarse snow pillows, smaller wind-sculpted ridges, then fine crystals.
-      vec2 wind=mat2(.94,-.34,.34,.94)*p;
-      float drift=texture2D(grain,wind*vec2(.00068,.0017)).r-.5;
-      vec2 ridgeUV=wind*vec2(.0021,.012)+drift*.018;
-      float ridge=texture2D(grain,ridgeUV).r-.5;
-      float powder=texture2D(grain,p*.034).r-.5;
-      float fleck=texture2D(grain,p*.102).r;
-      float sunward=smoothstep(-.55,.51,drift+ridge*.53);
-      diffuseColor.rgb*=mix(vec3(.81,.88,1.03),vec3(1.06,1.015,.97),sunward);
-      diffuseColor.rgb*=1.+ridge*.082+powder*.093+(fleck-.5)*.07;
-
-      // Broken sled grooves with snow pushed up on their outside edges.
-      float lateral=ground.y+.30*drift+.065*ridge;
-      float lane=abs(lateral);
-      float side=ground.z*1.17+.26*drift+.05*ridge;
-      float wear=(1.-smoothstep(111.,130.,abs(p.y)))*(1.-smoothstep(1.65,2.82,lane+ridge*.44+powder*.28));
-      float trail=(1.-smoothstep(1.46,2.65,side+ridge*.5+powder*.26))*(1.-wear*.65);
-      lane=min(lane,side);
-      wear=max(wear,trail);
-      float groove=lane-.97+.078*ridge+.047*powder;
-      float trough=1.-smoothstep(.05,.33,abs(groove));
-      float runner=1.-smoothstep(.015,.085,abs(groove-.045));
-      float shoulder=1.-smoothstep(.015,.15,abs(groove-.35));
-      float rut=wear*(.82+.34*ridge+.51*powder);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.93,.882,.827),wear);
-      diffuseColor.rgb*=1.-trail*vec3(.055,.087,.102)*(.8+drift);
-      diffuseColor.rgb*=1.-rut*(trough+.41*runner)*vec3(.39,.338,.293);
-      diffuseColor.rgb+=rut*shoulder*.137;
-      diffuseColor.rgb*=1.-shelter*vec3(.79,.72,.57);
-      float exposed=smoothstep(.12,.38,ground.x+drift*.21+ridge*.12+powder*.063)*smoothstep(9.,22.,land.y);
-      vec2 cragUV=p*.086+land.y*vec2(.017,.055);
-      diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(rockMap,cragUV).rgb,exposed*.93);
-    `).replace('#include <normal_fragment_maps>',`
-      #include <normal_fragment_maps>
-      vec2 rockN=texture2D(rockNormals,cragUV).xy*2.-1.;
-      float bank=-groove*(1.-smoothstep(.16,.35,abs(groove)))*sign(lateral)*rut;
-      normal=normalize(normal+mat3(viewMatrix)*vec3(bank+.61*exposed*rockN.x,0.,.61*exposed*rockN.y));
-    `).replace('#include <opaque_fragment>',`
-      // Intermittent glints stay pinned to the ground and disappear in shade.
-      float seed=smoothstep(.88,.98,fleck);
-      float pulse=.5+.5*sin(4.1*winterTime+drift*59.+powder*37.);
-      float glint=seed*pulse*pulse*(1.-wear*.67)*(1.-shelter)*(1.-exposed);
-      float spindrift=texture2D(grain,ridgeUV-vec2(.0025,.00072)*winterTime).r;
-      outgoingLight+=reflectedLight.directDiffuse*(glint*2.9+smoothstep(.64,1.,spindrift)*.062);
-      #include <opaque_fragment>
-    `)
-  }
-
-  destruction?.attach(snow)
-  // A shared height grid with a one-sample border keeps normals identical
-  // across independently culled tiles, including the river banks.
-  const tiles=8,steps=72,width=span/tiles,step=width/steps,stride=steps*tiles+3
-  // Every boundary vertex is retained, including where different levels touch.
-  // Coarser tiles share their index buffers and the full-resolution normal field.
-  const patches=[]
-  function patchIndex(skip){
-    const indices=[],idx=(x,z)=>x+(steps+1)*z
-    for(let z=0;z<steps;z+=skip)for(let x=0;x<steps;x+=skip){
-      const a=idx(x,z),b=idx(x,z+skip),c=idx(x+skip,z+skip),d=idx(x+skip,z)
-      if(x&&z&&x+skip<steps&&z+skip<steps){
-        indices.push(a,b,d,b,c,d);continue
-      }
-      const center=idx(x+skip/2,z+skip/2)
-      const edge=(from,to,fine)=>{
-        const n=fine?skip:1
-        for(let i=0;i<n;i++)indices.push(center,from+i*(to-from)/n,from+(i+1)*(to-from)/n)
-      }
-      edge(a,b,x===0);edge(b,c,z+skip===steps);edge(c,d,x+skip===steps);edge(d,a,z===0)
-    }
-    return new T.Uint16BufferAttribute(indices,1)
-  }
-  const medium=patchIndex(2),far=patchIndex(4)
-  const heights=new Float32Array(stride*stride)
-  for(let j=0;j<stride;j++)for(let i=0;i<stride;i++){
-    heights[j*stride+i]=terrain((i-1)*step-span/2,(j-1)*step-span/2)
-  }
-  const tint=new T.Color(),stone=new T.Color(0x9cb5d2),shore=new T.Color(0x86c5d4)
-  for(let j=0;j<tiles;j++)for(let i=0;i<tiles;i++){
-    const g=new T.PlaneGeometry(width,width,steps,steps).rotateX(-PI/2)
-      .translate((i+.5)*width-span/2,0,(j+.5)*width-span/2)
-    const {position,normal}=g.attributes
-    const rgb=new Float32Array(position.count*3),offset=new Float32Array(position.count*2)
-    for(let k=0;k<position.count;k++){
-      const index=(j*steps+1+Math.floor(k/(steps+1)))*stride+i*steps+1+k%(steps+1)
-      const x=position.getX(k),z=position.getZ(k),y=heights[index]
-      const a=heights[index-1],b=heights[index+1],c=heights[index-stride],d=heights[index+stride]
-      position.setY(k,y)
-      normal.setXYZ(k,a-b,2*step,c-d)
-      offset[2*k]=x-road(z)
-      offset[2*k+1]=trailDistance(x,z)
-      tint.setHex(0xf4f8ff)
-      if(y>12)tint.lerp(stone,smooth(12,51,y)*.81)
-      if(y<.7)tint.lerp(shore,smooth(.7,-.35,y))
-      tint.multiplyScalar(1-clamp((a+b+c+d-4*y)*.35,0,.23)).toArray(rgb,k*3)
-    }
-    g.normalizeNormals()
-    g.setAttribute('color',new T.BufferAttribute(rgb,3))
-    g.setAttribute('roadOffset',new T.BufferAttribute(offset,2))
-    const mesh=new T.Mesh(g,snow)
-    mesh.receiveShadow=true
-    scene.add(mesh)
-    patches.push({g,full:g.index,x:(i+.5)*width-span/2,z:(j+.5)*width-span/2})
-  }
-  return (p,quality)=>{
-    for(const tile of patches){
-      const d=hypot(tile.x-p.x,tile.z-p.z)*(quality==='low'?1.36:quality==='ultra'?.8:1)
-      tile.g.index=d<70?tile.full:d<125?medium:far
-    }
-  }
-}
-
-// A two-row height profile of both river banks. Project reflected rays into
-// this profile instead of drawing the entire village a second time.
-function bankProfile(){
-  const n=2048,data=new Uint8Array(n*2)
-  function mark(x,z,h,r,flat){
-    const offset=z-river(x)
-    if(abs(offset)>35)return
-    const row=offset<0?0:n
-    const center=(x/span+.5)*n-.5,radius=r*n/span
-    for(let i=max(0,ceil(center-radius));i<=min(n-1,center+radius);i++){
-      const f=abs(center-i)/radius
-      const peak=h*(1-.68*max(f-flat,0))/(1+abs(abs(offset)-15)*.043)
-      data[row+i]=max(data[row+i],min(255,peak*17))
-    }
-  }
-  for(const t of trees)mark(t.x,t.z,t.h,t.h*.18,0)
-  for(const h of houses)mark(h.x,h.z,7.8*h.scale,4.9*h.scale,.52)
-  return maskTexture(data,n,2)
-}
-
-export function water(scene,noise,surfaces){
-  const time=clock(scene),profile=bankProfile()
-  const waves=Array.from({length:6},()=>new T.Vector4(0,0,9,0))
-  const spray=new T.InstancedMesh(new T.IcosahedronGeometry(1),new T.MeshPhongMaterial({
-    color:0xadeeff,specular:0xffffff,emissive:0x2d829c,shininess:87,transparent:true,opacity:.76,depthWrite:false
-  }),120)
-  spray.name='River · droplets'
-  spray.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  spray.frustumCulled=false; spray.count=0;scene.add(spray)
-  const drops=Array.from({length:spray.instanceMatrix.count},()=>({life:0}))
-  const dummy=new T.Object3D(),rand=randomSeed(312)
-  let cursor=0,write=0,footTime=0
-  function impact({x,z,strength=1}){
-    const ice=lake(x,z)<16.6
-    if(!ice&&(shore(x,z)>6.7||height(x,z)>.13))return
-    const force=clamp(strength,.15,1.5)
-    waves[cursor++%waves.length].set(x,z,0,force)
-    if(ice)return
-    for(let j=0;j<Math.ceil(force*34);j++){
-      const a=rand()*2*PI,v=(.85+rand()*3.43)*Math.sqrt(force)
-      const drop=drops[write++%drops.length]
-      Object.assign(drop,{x,z,y:.065,vx:Math.cos(a)*v+.46,vz:Math.sin(a)*v,vy:v*(1.18+rand()*.98),
-        life:2,size:(.018+rand()*.061)*Math.sqrt(force)})
-    }
-  }
-  function reset(){
-    for(const w of waves)w.set(0,0,9,0)
-    for(const d of drops)d.life=0
-    spray.count=footTime=0
-  }
-  function advance(dt,p,quality){
-    for(const w of waves)if(w.z<3.7)w.z+=dt
-    footTime-=dt
-    if(footTime<=0&&!p.airborne&&p.speed>1&&p.y<.12&&shore(p.x,p.z)<6.5){
-      impact({x:p.x,z:p.z,strength:p.action==='dash'?.34:.15})
-      footTime=.21
-    }
-    let count=0
-    for(const d of drops)if(d.life>0){
-      d.life-=dt
-      d.x+=d.vx*dt;d.z+=d.vz*dt
-      d.y+=d.vy*dt-4.905*dt*dt;d.vy-=9.81*dt
-      if(d.y<0||d.life<=0){d.life=0;continue}
-      if(quality==='low'&&count>=42)continue
-      dummy.position.set(d.x,d.y,d.z)
-      dummy.scale.set(d.size,d.size*(1+abs(d.vy)*.18),d.size)
-      dummy.rotation.z=-Math.atan2(d.vx,d.vy)
-      dummy.updateMatrix()
-      spray.setMatrixAt(count++,dummy.matrix)
-    }
-    spray.count=count;spray.visible=!!count
-    if(count)spray.instanceMatrix.needsUpdate=true
-  }
-  function waterMaterial(lake){
-    const mat=new T.MeshStandardMaterial({roughness:lake?.34:.23,metalness:.04,
-      normalMap:lake?surfaces.ice:surfaces.water,normalScale:new T.Vector2(.24,.24)})
-    mat.customProgramCacheKey=()=>lake?'lakeIce':'riverWater'
-    mat.onBeforeCompile=s=>{
-      Object.assign(s.uniforms,{winterTime:time,grain:{value:noise},bankHeights:{value:profile},wakes:{value:waves}})
-      s.vertexShader='varying vec3 land;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        land=(modelMatrix*vec4(position,1.)).xyz;
-      `)
-      s.fragmentShader=`
-        varying vec3 land;
-        uniform sampler2D grain, bankHeights;
-        uniform vec4 wakes[6];
-        uniform float winterTime;
-        const bool lake=${lake};
-      `+s.fragmentShader.replace('#include <color_fragment>',`
-        #include <color_fragment>
-        vec2 p=land.xz;
-        float center=5.+6.*sin(.047*p.x)+2.*sin(.078*p.x);
-        float sideways=p.y-center;
-        float radius=length((p-vec2(108.,-86.))*vec2(.84,1.));
-        float depth=lake?17.-radius:7.05+.29*sin(p.x*.42)+.17*cos(p.x*.31)-abs(sideways);
-        float swirl=texture2D(grain,p*.0017).r-.5;
-        float shards=texture2D(grain,p*.013).r-.5;
-        float edge=depth+swirl*1.52+shards*.48;
-        float rim=1.-smoothstep(.15,1.48,edge);
-        float shallows=1.-smoothstep(.4,lake?7.8:5.7,depth+swirl*1.3);
-        float current=winterTime*.74;
-        vec2 flow=vec2((p.x-current)*.005,(sideways+.42*swirl)*.034);
-        float curl=texture2D(grain,flow).r-.5;
-        float ripples=texture2D(grain,flow*vec2(1.61,.68)+vec2(.0014*current,.021*curl)).r-.5;
-        float wave=curl*.64+ripples*.36;
-        float frost=1.-smoothstep(.015,.091,abs(edge-.29));
-        vec3 shallow=vec3(.19,.67,.72);
-        vec3 deep=lake?vec3(.095,.365,.57):vec3(.018,.186,.272);
-        vec3 base=mix(deep,shallow,shallows);
-        vec2 waveSlope=vec2(0.);
-        float foam=0.;
-        for(int j=0;j<6;j++){
-          vec4 wake=wakes[j];
-          float age=wake.z;
-          if(age>(lake?3.55:2.1))continue;
-          vec2 delta=p-wake.xy;
-          if(!lake)delta.x-=age*.64;
-          float r=length(delta);
-          if(r>9.)continue;
-          if(lake){
-            float spoke=atan(delta.y,delta.x)*5.+swirl*1.2+shards*.23;
-            float ink=1.-smoothstep(.013,.066+fwidth(spoke),abs(sin(spoke)));
-            float front=min(4.8*wake.w,age*11.);
-            foam+=ink*(1.-smoothstep(front-.6,front,r))*(1.-smoothstep(.33,3.55,age));
-          }else{
-            float t=r-age*(2.8+wake.w);
-            float amp=wake.w*exp(-1.3*age-1.8*t*t);
-            foam+=amp*(.56+.44*cos(12.*t));
-            waveSlope+=delta/max(.1,r)*sin(12.*t)*amp;
-          }
-        }
-        if(lake){
-          // Fine frost seams below the cloudy ice, fixed to the lake bed.
-          float seam=texture2D(grain,p*vec2(.0013,.00092)+shards*.0005).r;
-          float crack=1.-smoothstep(.001,.012+fwidth(seam),abs(seam-.53));
-          base+=vec3(.28,.36,.4)*(.38+swirl*.38+shards*.28+crack*(.5+swirl));
-        }else{
-          base*=1.+wave*.32+swirl*.16;
-          base+=smoothstep(.28,.46,wave)*vec3(.26,.48,.54);
-        }
-        diffuseColor.rgb=mix(base,vec3(.70,.88,1.)+shards*.17,rim*.91)+frost*.18+foam*vec3(.45,.57,.67);
-      `).replace('#include <roughnessmap_fragment>',`
-        #include <roughnessmap_fragment>
-        roughnessFactor+=rim*.28;
-      `).replace('#include <normal_fragment_maps>',`
-        #include <normal_fragment_maps>
-        if(!lake)normal=normalize(normal+mat3(viewMatrix)*vec3(.115*ripples+.42*waveSlope.x,0.,.16*curl+.42*waveSlope.y)*(1.-rim));
-      `).replace('#include <opaque_fragment>',`
-        vec3 worldN=inverseTransformDirection(normal,viewMatrix);
-        vec3 eye=normalize(cameraPosition-land);
-        vec3 ray=reflect(-eye,worldN);
-        float grazing=1.-clamp(dot(worldN,eye),0.,1.);
-        float sun=max(0.,dot(ray,vec3(-.42,.23,-.878)));
-        vec3 sky=mix(vec3(.66,.82,.97),vec3(.12,.39,.81),smoothstep(.025,.93,ray.y));
-        sky+=vec3(1.,.56,.21)*pow(sun,21.);
-        if(!lake){
-          // Reflect only the broad ripples in the horizon profile. The fine
-          // normal map would otherwise alias at grazing angles downstream.
-          vec3 bankRay=reflect(-eye,normalize(vec3(.042*ripples,1.,.059*curl)));
-          float side=step(0.,bankRay.z);
-          float travel=abs((side*30.-15.)-sideways)/max(.12,abs(bankRay.z));
-          vec2 uv=vec2((p.x+bankRay.x*travel)/${span}.+.5,.25+.5*side);
-          float top=texture2D(bankHeights,uv).r*15.;
-          float silhouette=1.-smoothstep(top-1.,top+1.,travel*max(bankRay.y,.025));
-          silhouette*=1.-smoothstep(28.,60.,travel);
-          sky=mix(sky,vec3(.048,.14,.185)+shards*.042,silhouette*.77);
-        }
-        float fresnel=.07+.67*pow(grazing,3.);
-        outgoingLight=mix(outgoingLight,sky,fresnel*(1.-rim*.87)*(lake?.63:1.));
-        outgoingLight+=vec3(1.,.76,.43)*pow(sun,490.)*(1.-rim)*.74;
-        #include <opaque_fragment>
-      `)
-    }
-    return mat
-  }
-  const riverMesh=new T.Mesh(new T.PlaneGeometry(430,42).rotateX(-PI/2).translate(0,0,5),waterMaterial(false))
-  const ice=new T.Mesh(new T.CircleGeometry(16.96,96).rotateX(-PI/2),waterMaterial(true))
-  ice.position.set(108,8.027,-86)
-  ice.scale.x=1/.84
-  riverMesh.receiveShadow=ice.receiveShadow=true
-  scene.add(riverMesh,ice)
-  return {time,impact,advance,reset}
-}

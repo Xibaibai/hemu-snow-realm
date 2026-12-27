@@ -1,223 +1,104 @@
-import * as T from 'three'
-import {clamp,randomSeed,smooth} from './land.js'
-
-const {sin,cos,PI}=Math
-
-// Six polished faces with thin chamfers. The two slanted shoulder cuts meet
-// at an off-centre peak, so the crystal keeps a prism silhouette in profile.
-function crystal(){
-  const positions=[],uvs=[]
-  const point=(i,j)=>{
-    const a=(Math.floor(i/2)+(i%2?.052:-.052))*PI/3
-    const x=cos(a),z=sin(a),cut=.69+.115*x+.07*z
-    const [r,h,dx,dz]=[
-      [.67,-.19,0,0],[1,.095,0,0],[.77,cut-.014,0,0],
-      [.746,cut,0,0],[.25,.907+.042*z,.13,-.08],[0,1,.25,-.17]
-    ][j]
-    return [r*x+dx,h,r*z+dz]
-  }
-  function vertex(p,u,bevel){
-    positions.push(...p)
-    uvs.push(u,bevel)
-  }
-  for(let i=0;i<12;i++)for(let j=0;j<5;j++){
-    const a=point(i,j),b=point(i+1,j),c=point(i,j+1),d=point(i+1,j+1)
-    const bevel=i%2===0||j===2 ? 1:0
-    vertex(a,0,bevel);vertex(c,j===4?.5:0,bevel);vertex(b,1,bevel)
-    if(j<4){vertex(b,1,bevel);vertex(c,0,bevel);vertex(d,1,bevel)}
-  }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2))
-  geometry.setAttribute('state',new T.InstancedBufferAttribute(new Float32Array(96*3),3).setUsage(T.DynamicDrawUsage))
-  return geometry
+// Short non-musical impacts and air noise. Existing recorded spell clips remain in use.
+let sound35
+function enableSound(){
+ if(window.capture)return
+ try{sound35??=new AudioContext();if(sound35.state==='suspended')sound35.resume()}catch{}
 }
-
-const vertexShader=`
-  attribute vec3 state;
-  varying vec3 world,local,phase;
-  varying vec2 face;
-  void main(){
-    phase=state;
-    local=position;
-    face=uv;
-    world=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
-    gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-  }
-`
-const fragmentShader=`
-  uniform sampler2D backdrop;
-  uniform vec2 frameSize,origin;
-  uniform float time;
-  varying vec3 world,local,phase;
-  varying vec2 face;
-  float hash(vec2 p){
-    vec3 p3=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-    p3+=dot(p3,p3.yzx+33.33);
-    return fract((p3.x+p3.y)*p3.z);
-  }
-  // Distance to a fractured cell boundary in the ice interior.
-  float fissure(vec2 p){
-    vec2 cell=floor(p),pos=fract(p),nearest=vec2(8.);
-    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
-      vec2 o=vec2(float(x),float(y));
-      vec2 d=o+.13+.74*vec2(hash(cell+o),hash(cell+o+17.7))-pos;
-      float r=dot(d,d);
-      nearest=vec2(min(nearest.x,r),min(nearest.y,max(r,nearest.x)));
-    }
-    return nearest.y-nearest.x;
-  }
-  void main(){
-    vec3 N=normalize(cross(dFdx(world),dFdy(world)));
-    vec3 V=normalize(cameraPosition-world);
-    vec3 R=reflect(-V,N),T=refract(-V,N,.763);
-    float rim=pow(1.-max(0.,dot(N,V)),3.);
-    float h=local.y,seed=phase.x,thaw=phase.y;
-    float side=abs(face.x*2.-1.);
-    float edge=max(face.y*.46,smoothstep(.94,1.,side));
-    // Offset the scene by the refracted ray, attenuating near thin edges.
-    vec2 offset=(mat3(viewMatrix)*(T+V)).xy;
-    vec2 uv=(gl_FragCoord.xy-origin+offset*(.82-rim*.45)*min(130.,1250.*gl_FragCoord.w))/frameSize;
-    vec2 safe=smoothstep(vec2(0.),vec2(.025),min(uv,1.-uv));
-    vec3 through=mix(vec3(.38,.64,1.),texture2D(backdrop,uv).rgb,safe.x*safe.y);
-    through*=through;
-    vec3 p=local+.32*T;
-    vec2 plane=vec2(p.x+p.z*.49,p.y*5.-.34*p.z)+seed*41.;
-    float cut=fissure(plane*1.21);
-    float line=1.-smoothstep(.004,.016+min(fwidth(cut)*.42,.07),cut);
-    float vein=line*(.23+.77*smoothstep(.38,.85,sin(plane.y*4.+plane.x)));
-    float split=h+.092*abs(p.x-p.z)+.058*sin(p.x*4.+seed*7.)-.052*line;
-    float boundary=1.29-1.62*thaw;
-    if(split>boundary)discard;
-    float melt=1.-smoothstep(0.,.092,boundary-split);
-    float core=pow(max(0.,1.-abs(p.x*.85+p.z*.52)),3.);
-    float slant=fract(dot(p,vec3(.27,3.7,-.8))+seed);
-    float glint=pow(max(0.,dot(R,normalize(vec3(-.45,.64,.75)))),18.);
-    float sky=smoothstep(-.11,.24,R.y);
-    float flash=pow(max(0.,1.-abs(h+.13*p.x-fract(time*.86+seed)*1.53+.24)),24.);
-    float transmission=smoothstep(-.86,.53,R.x+.35*R.z);
-    vec3 tint=mix(vec3(.004,.023,.39),vec3(.035,.56,.98),smoothstep(.0,.91,h));
-    vec3 color=tint*(.41+.32*sky+.25*slant)+through*vec3(.15,.44,.72);
-    color*=mix(vec3(.26,.32,.73),vec3(1.),transmission);
-    color+=vec3(.025,.43,.64)*(core*.49+flash*.42);
-    color+=vec3(.16,.52,1.)*pow(1.-smoothstep(.0,.24,h),2.);
-    color+=vec3(.66,.95,1.)*(vein*(.32+thaw)+melt+glint+edge*(.36+.55*sky+flash));
-    color=mix(color,vec3(.75,.97,1.),min(.86,rim*.91+smoothstep(.78,1.,h)*.68));
-    gl_FragColor=vec4(color,phase.z);
-    #include <colorspace_fragment>
-  }
-`
-
-export function createFrost(scene,height){
-  const frameSize=new T.Vector2(),origin=new T.Vector2(),buffer=new T.Vector2()
-  const focus=new T.Vector3(),projection=new T.Vector3()
-  const uniforms={backdrop:{value:null},frameSize:{value:frameSize},origin:{value:origin},time:{value:0}}
-  const geometry=crystal(),states=geometry.attributes.state
-  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,transparent:true,depthWrite:true})
-  const mesh=new T.InstancedMesh(geometry,material,states.count)
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  mesh.name='Frost prisms'
-  mesh.frustumCulled=false
-  // Warm the shader on the initial loading frame with zero instances.
-  mesh.count=0
-  mesh.renderOrder=16
-  scene.add(mesh)
-  let captureWidth=1536
-
-  // One bounded GPU copy per visible burst, shared by the entire cluster.
-  // This captures terrain, enemies and the spell seal without a second scene pass.
-  mesh.onBeforeRender=(renderer,scene,camera)=>{
-    if(!mesh.count){mesh.visible=false;return}
-    renderer.getDrawingBufferSize(buffer)
-    const w=Math.min(captureWidth,buffer.x),h=Math.min(captureWidth*2/3,buffer.y)
-    if(w!==frameSize.x||h!==frameSize.y){
-      uniforms.backdrop.value?.dispose()
-      const texture=new T.FramebufferTexture(w,h)
-      texture.minFilter=texture.magFilter=T.LinearFilter
-      uniforms.backdrop.value=texture
-      frameSize.set(w,h)
-    }
-    projection.copy(focus).project(camera)
-    origin.set(Math.round(clamp((1+projection.x)*.5*buffer.x-w*.5,0,buffer.x-w)),
-      Math.round(clamp((1+projection.y)*.5*buffer.y-h*.5,0,buffer.y-h)))
-    renderer.copyFramebufferToTexture(uniforms.backdrop.value,origin)
-  }
-  const shards=[],stamp=new T.Object3D(),up=new T.Vector3(0,1,0)
-  let age=0
-  function cast(x,y,z,yaw=0){
-    age=0
-    shards.length=0
-    focus.set(x,y+1.7,z)
-    const rand=randomSeed(234786)
-    // Keep a sightline down the caster's approach. Taller spires grow behind
-    // the target and the two short fans mark the near edge of the impact.
-    for(const [side,depth,h,r,lean] of [
-      [-1.46,-1.16,4.86,.54,.27],[1.59,-1.54,4.31,.49,.39],[.32,-2.8,3.17,.39,-.02],
-      [-3.63,.47,2.71,.42,.62],[3.41,.13,3.14,.44,.51],
-      [-2.24,2.6,1.08,.24,.79],[2.47,2.83,1.31,.26,.73]
-    ]){
-      const sign=Math.sign(side)
-      for(let i=0;i<(h>2?3:2);i++){
-        const k=i===0?1:i===1?.58:.37
-        const dx=side+sign*(i===1?r*.75:i===2?-r*.84:0),dz=depth+i*r*.64
-        const px=x+dx*cos(yaw)+dz*sin(yaw),pz=z+dz*cos(yaw)-dx*sin(yaw)
-        const base=new T.Vector3(px,height(px,pz)-.045,pz)
-        const axis=new T.Vector3(sign*(lean+(i===1?.52:i===2?-.39:0)),1,dz*.11+(rand()-.5)*.32)
-          .normalize().applyAxisAngle(up,yaw)
-        const orientation=new T.Quaternion().setFromUnitVectors(up,axis)
-          .multiply(new T.Quaternion().setFromAxisAngle(up,rand()*PI*2))
-        const start=.109+.018*Math.hypot(dx,dz)+i*.023
-        const length=h*k*(.96+rand()*.08)
-        const chips=Array.from({length:i?1:5},()=>({
-          a:rand()*2*PI,level:.22+.73*rand(),spin:rand()*7,size:.053+rand()*.089,speed:1.2+rand()*3
-        }))
-        shards.push({base,axis,orientation,length,width:r*k,start,seed:rand(),chips,fracture:.84+rand()*.2+length*.028})
-      }
-    }
-  }
-  function put(seed,thaw,alpha){
-    stamp.updateMatrix()
-    states.setXYZ(mesh.count,seed,thaw,alpha)
-    mesh.setMatrixAt(mesh.count++,stamp.matrix)
-  }
-  function update(dt,time,camera,quality){
-    if(!shards.length)return
-    captureWidth=quality==='low'?768:quality==='balanced'?1056:1536
-    age+=dt
-    mesh.count=0
-    mesh.visible=false
-    if(age>=1.55){shards.length=0;return}
-    uniforms.time.value=time??age
-    for(const s of shards){
-      if(age<s.start)continue
-      const {base,axis,length,width,fracture,seed}=s
-      const visibility=camera? smooth(1.7,5.1,base.distanceTo(camera.position)):1
-      if(visibility<.02)continue
-      const growth=1-(1-clamp((age-s.start)/.232))**3
-      const thaw=clamp((age-fracture)/.254)
-      if(thaw<1){
-        stamp.position.copy(base).addScaledVector(axis,(growth-1)*length)
-        stamp.quaternion.copy(s.orientation)
-        stamp.scale.set(width,length,width*.85)
-        put(seed,thaw,.96*visibility)
-      }
-      if(!thaw)continue
-      for(const chip of s.chips){
-        const {level,a,speed,spin,size}=chip
-        const t=age-fracture-(1-level)*.18
-        if(t<=0||t>.37)continue
-        const v=1-smooth(.09,.37,t),w=size*v*clamp((1.55-age)*7)
-        stamp.position.copy(base).addScaledVector(axis,length*level)
-        stamp.position.x+=sin(a)*speed*t
-        stamp.position.z+=cos(a)*speed*t
-        stamp.position.y+=t*(speed*.89-6*t)
-        stamp.rotation.set(spin+8*t,a+spin*t,spin-6*t)
-        stamp.scale.set(w,w*(1.9+spin*.32),w*.72)
-        put(seed,0,v*visibility)
-      }
-    }
-    mesh.visible=mesh.count>0
-    mesh.instanceMatrix.needsUpdate=states.needsUpdate=true
-  }
-  return {cast,update}
+function chime(k){
+ let c=sound35;if(!c||c.state!=='running')return
+ let n=c.currentTime,t=k==='hit'?.13:k==='heavy'?.31:.25
+ let buf=c.createBuffer(1,Math.ceil(t*c.sampleRate),c.sampleRate),arr=buf.getChannelData(0)
+ for(let i=0;i<arr.length;i++)arr[i]=Math.random()*2-1
+ let src=c.createBufferSource(),eq=c.createBiquadFilter(),amp=c.createGain()
+ src.buffer=buf;eq.type='bandpass';eq.Q.value=1.35
+ let hz=({heavy:280,hit:1000,r:7600,u:2420,j:3300,t:6400,land:410})[k]||700
+ eq.frequency.setValueAtTime(hz,n);eq.frequency.exponentialRampToValueAtTime(hz*.16,n+t)
+ amp.gain.setValueAtTime(.0001,n);amp.gain.linearRampToValueAtTime(k==='heavy'?.46:.22,n+.012);amp.gain.exponentialRampToValueAtTime(.0001,n+t)
+ src.connect(eq).connect(amp).connect(c.destination);src.start()
 }
+function contactFX(a,hard){
+ let g=battle;g.freeze=max(g.freeze,hard?.097:.048);g.shake=max(g.shake,hard?.24:.085)
+ chime(hard?'heavy':'hit')
+ let o=effect(a.x,a.z,.19,(u,dt,o)=>{o.children[0].material.opacity=1-u;o.children[0].scale.setScalar((hard?5:3)*(1-u))})
+ glow(o,0,1,0,3,a===p?0xff5127:0xffdc82)
+}
+function combatCamera(dt){
+ let g=battle;g.shake*=Math.exp(-15*dt)
+ cam.position.x+=g.shake*sin(now*148);cam.position.z+=g.shake*cos(now*106)
+}
+function bladeArc(combo){
+ let o=effect(p.x,p.z,.2,(u,dt,o)=>{o.children[0].material.opacity=1-u;o.rotation.y+=dt*3})
+ let geo=new T.RingGeometry(1.24,2.25,36,1,-1.09,2.4)
+ let m=mesh(o,geo,new T.MeshBasicMaterial({map:null,color:combo===2?0xffb446:0x8bffff,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,1.25,0)
+ m.userData.dispose=true;m.castShadow=false;m.rotation.x=A;m.rotation.y=[.09,.8,1.44][combo];o.rotation.y=p.face-A
+ if(combo===2)burst(p.x+sin(p.face)*2,p.z+cos(p.face)*2,0xffb052,3)
+}
+function addIce(x,z,solid){
+ let o=group(scene,x,0,z)
+ let m=mesh(o,new T.CircleGeometry(solid?2.1:3.3,32),new T.MeshBasicMaterial({color:0x51c8ff,transparent:true,opacity:.46,depthWrite:false}),0,.095,0)
+ m.rotation.x=-A;m.userData.dispose=true;m.castShadow=false
+ if(solid)for(let j=-1;j<=1;j++){
+ let spike=mesh(o,gem,new T.MeshStandardMaterial({color:0x86eeff,emissive:0x205888}),j*.46,1.02,0,.61,j?1.62:2.52,.7)
+ spike.rotation.z=-j*.32}
+ battle.ice.push({x,z,solid,o,life:solid?24:7})
+}
+function restoreWeather(){
+ if(battle.weather){Object.assign(climate,battle.weather);battle.weather=null}
+}
+function thawAll(){restoreWeather();for(let a of battle.ice)discard(a.o)}
+function onIce(a){return battle.ice.some(v=>hypot(a.x-v.x,a.z-v.z)<(v.solid?2.1:3.3))}
+function pillarCrash(b){
+ let o=battle.ice.find(a=>a.solid&&a.life>0&&hypot(a.x-b.x,a.z-b.z)<1.78)
+ if(o){o.life=0;burst(o.x,o.z,0x73efff,3);return true}
+ return false
+}
+function stageTick(g,dt){
+ let b=g.b
+ if(now-g.lastSword>1.9)g.guard=0
+ if(b.hp<=756&&g.stage===1){
+ g.stage=2;g.n=1;g.spawn=0;g.hp=min(100,g.hp+18);say34('冰封 · 双冲撞　F 熔冰',2)
+ }
+ if(g.stage===2&&now>g.spawn){
+ g.spawn=now+17
+ for(let i=0;i<3;i++){
+ let t=2*PI*i/3+g.t*.4,x=sin(t)*5,z=-65+cos(t)*5
+ if(D(x,z)>1.65&&hypot(b.x-x,b.z-z)>1.9)addIce(x,z,true)}
+ }
+ if(b.hp<=324&&!g.rage){
+ g.rage=true;g.stage=3;g.hp=min(100,g.hp+18);burst(b.x,b.z,0xff3812,5)
+ g.weather={mode:climate.mode,snow:climate.snow,cover:climate.cover};climate.mode=4
+ g.n=0;say34('风暴 · 寻找青色安全圈',1.5)
+ }
+ for(let i=g.ice.length-1;i>=0;i--){
+ let a=g.ice[i];a.life-=dt
+ if(a.life<=0){discard(a.o);g.ice.splice(i,1);continue}
+ let d=D(a.x,a.z)
+ if(a.solid&&d<1.24&&!p.air){let t=atan2(p.x-a.x,p.z-a.z);p.x=a.x+1.24*sin(t);p.z=a.z+1.24*cos(t)}
+ }
+}
+function startSlam(g){
+ phase34('leap',1.78)
+ let o=g.warn=effect(0,-65,2,()=>{})
+ let dir=atan2(p.x,p.z+65)+1.1
+ g.safe={x:sin(dir)*5,z:-65+cos(dir)*5}
+ let m=mesh(o,new T.CircleGeometry(10.5,72),new T.MeshBasicMaterial({color:0xf33346,transparent:true,opacity:.33,depthWrite:false}),0,.13,0)
+ m.rotation.x=-A;m.userData.dispose=true;m.castShadow=false
+ let safe=group(o,g.safe.x,.16,g.safe.z+65)
+ ring34(safe,3,0x5effeb,1,.22).userData.dispose=true
+ stain(safe,0x35ffe7,6,.97,true).position.y=.08
+ let f=new Form
+ for(let j=0;j<14;j++){
+ let a=j*2.4,old=[0,.17,0]
+ for(let k=1;k<7;k++){
+ let pt=[sin(a)*k*1.68+ar()-.5,.18,cos(a)*k*1.68+ar()-.5]
+ f.stick(old,pt,.046,0xffb280,.55,4);old=pt}}
+ f.mesh(o,new T.MeshBasicMaterial({vertexColors:true})).userData.dispose=true
+}
+function slamTick(g){
+ g.b.air=4.6*sin(PI*limit(1-g.timer/1.78,0,1))
+ if(g.timer<=0){
+ g.b.air=0
+ if(D(g.safe.x,g.safe.z)>3)hurt(34,g.b,true)
+ else say34('完美避震',.81)
+ burst(g.b.x,g.b.z,0x87fbff,8);g.shake=.4;chime('heavy');phase34('recover',1.25)
+ }}

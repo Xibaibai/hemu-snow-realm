@@ -1,375 +1,318 @@
+import atlas42 from './hemumap.json'
 import * as T from 'three'
-import {createAdventure} from './adventure.js'
-import {shore,wall,clamp,distance,houses,fixtures} from './land.js'
-import {loadBazaar,placeBazaar} from './bazaar.js'
-import {loadMill,placeMill} from './mill.js'
-import {loadOrrery,placeOrrery} from './orrery.js'
-import {loadWildlife,placeWildlife} from './wildlife.js'
-import {createTrailLights} from './trail-lights.js'
-import {createTerrainDestruction} from './terrain-destruction.js'
-import {createBuildingDestruction} from './building-destruction.js'
-import {createHero} from './hero.js'
-import {loadHero} from './hero-loader.js'
-import {loadCreatures} from './creature-loader.js'
-import {loadDressing} from './dressing.js'
-import {createBeast} from './beasts.js'
-import {createLens} from './lens.js'
-import {createEffects} from './effects.js'
-import {createWorld,glowMap} from './scenery.js'
-import {createAudio} from './audio.js'
-import {loadCabins,loadForest,loadSword,loadDragonArmor,loadProps,loadCrystal,loadBoulders} from './cabins.js'
-import {createWarning,createTracks} from './surface.js'
-import {createLandmarks} from './landmarks.js'
-import {createUI,$} from './ui.js'
-
-const canvas=$('game')
-const settingsKey='hemu:settings-v1'
-const settings={mute:false,quality:'high',sens:1,shake:true}
-try{Object.assign(settings,JSON.parse(localStorage.getItem(settingsKey)))}catch{}
-const {sin,cos,PI}=Math
-async function play(){
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
-  const camera=new T.PerspectiveCamera(52,1,.055,500),scene=new T.Scene()
-  const destruction=createTerrainDestruction(scene),height=destruction.sampleHeight
-  renderer.shadowMap.type=T.PCFSoftShadowMap
-  const [cabins,forest,sword,armor,props,crystal,boulders,warden,dressing,creatures,bazaar,mill,orrery,deer]=await Promise.all([
-    loadCabins().catch(e=>{console.warn('Cabin model unavailable',e);return null}),
-    loadForest().catch(e=>{console.warn('Forest model unavailable',e);return null}),
-    loadSword(),
-    loadDragonArmor().catch(e=>{console.warn('Dragon armor unavailable',e);return null}),
-    loadProps().catch(e=>{console.warn('Village props unavailable',e);return null}),
-    loadCrystal().catch(e=>{console.warn('Crystal model unavailable',e);return null}),
-    loadBoulders().catch(e=>{console.warn('Boulders unavailable',e);return null}),
-    loadHero(),loadDressing(),loadCreatures(),loadBazaar(),loadMill(),loadOrrery(),loadWildlife()
-  ])
-  const buildings=cabins?createBuildingDestruction(scene,houses,height,fixtures):null
-  const world=createWorld(scene,cabins,forest,props,boulders,dressing,destruction,buildings),hero=createHero(warden,sword,height),effects=createEffects(scene,height,hero),audio=createAudio()
-  scene.add(hero.root)
-  const lens=createLens(scene),direction=new T.Vector3()
-  let paused=false,redraw=true,game,ui,freeze=0,trauma=0,red=0,ending=null
-  let time=0,last=0,zoom=6.17,pitch=.124,eyeY,camDistance=zoom,drag=null,stick=null,stickX=0,stickZ=0,attack=false
-  let combatCamera=0,manualView=0,impactAge=1,impactSide=0
-  const keys=new Set(),beasts=new Map(),lights=[]
-  const glow=glowMap()
-  const disk=new T.PlaneGeometry(1,1).rotateX(-PI/2)
-  const shade=new T.MeshBasicMaterial({map:glow,transparent:true,color:0x162142,opacity:.8,depthWrite:false})
-  function shadow(s){
-    const o=new T.Mesh(disk,shade)
-    o.scale.set(s,1,s*.87)
-    scene.add(o);return o
-  }
-  const heroShadow=shadow(2.48)
-  function ground(o,p){
-    const {x,z}=p
-    o.position.set(x,height(x,z)+.049,z)
-    o.rotation.set(Math.atan((height(x,z-.45)-height(x,z+.45))/.9),0,Math.atan((height(x+.45,z)-height(x-.45,z))/.9))
-  }
-  for(let i=0;i<2;i++){let l=new T.PointLight(0xffffff,0,16,1.7);scene.add(l);lights.push(l)}
-  const tracks=createTracks(scene,glow),landmarks=createLandmarks(scene,crystal)
-  const sideScenes=[placeBazaar(scene,bazaar),placeMill(scene,mill),placeWildlife(scene,deer,height)]
-  const starDial=placeOrrery(scene,orrery)
-  const trailLights=createTrailLights(scene,height)
-  function monster(e){
-    const beast=createBeast(e.kind,armor,creatures)
-    const warn=createWarning()
-    scene.add(beast.root,warn.root)
-    beasts.set(e,{...beast,warn,shade:shadow(e.size*4.8)})
-  }
-  const paint={ice:0x1acaff,fire:0xff6508,storm:0x883fff,slash1:0x12dfff,slash2:0x12dfff,slash3:0x12dfff,heal:0x20ffaa}
-  function emit(type,data){
-    switch(type){
-      case 'terrainImpact':
-        if(!destruction.impact(data))world.ripple(data)
-        break
-      case 'respawn':resetPresentation(data);break
-      case 'pulse': {
-        const {kind,x,y,z,final}=data
-        audio.strike(kind,final)
-        lens.pulse(kind)
-        const lamp=lights[0].intensity<=lights[1].intensity?lights[0]:lights[1]
-        lamp.position.set(x,y+2.35,z);lamp.color.setHex(paint[kind])
-        lamp.intensity=kind==='fire'?47:kind==='storm'?24:32
-        trauma=Math.max(trauma,kind==='fire'?.68:kind==='storm'&&!final?.22:.46)
-        break
-      }
-      case 'fx': {
-        const {kind,x,y,z,yaw}=data
-        effects.cast(kind,x,y,z,yaw,game.player,data.element)
-        if(paint[kind]&&kind!=='fire'&&kind!=='storm'&&kind!=='ice'){
-          const lamp=lights[0].intensity<=lights[1].intensity?lights[0]:lights[1]
-          lamp.position.set(x,y+1.7,z);lamp.color.setHex(paint[kind])
-          lamp.intensity=kind.startsWith('slash')?4.5:kind==='heal'?7:32
-        }
-        break
-      }
-      case 'sound':audio.play(data);break
-      case 'hit':
-        effects.impact(data,game.player)
-        ui.damage(data.target,data.damage,data.heavy)
-        trauma=Math.max(trauma,data.heavy?.87:.42)
-        if(data.target===game.player||!data.target.hitElement){
-          impactSide=data.target===game.player?-.45:game.player.action==='slash2'?-1:1
-          impactAge=0
-        }
-        freeze=Math.max(freeze,data.target.hitElement==='storm'&&!data.heavy?.012:data.heavy?.059:.029)
-        if(data.target===game.player)red=.88
-        break
-      case 'level':ui.notice('等级提升　✦　Lv. '+data+'　生命与魔力已回满');break
-      case 'notice':ui.notice(data);break
-      case 'defeat':ending={name:'defeat',delay:1.05};audio.play('defeat');break
-      case 'victory':ending={name:'victory',delay:1.55};break
-    }
-  }
-  game=createAdventure(emit,undefined,height,buildings)
-  function resize(){
-    const ratio=settings.quality==='low'?.76:settings.quality==='balanced'
-      ?Math.min(devicePixelRatio,1,Math.sqrt(1440000/(innerWidth*innerHeight)))
-      :settings.quality==='ultra'?Math.min(2,devicePixelRatio*1.25):Math.min(1.5,devicePixelRatio)
-    const shadows=settings.quality!=='low'
-    if(renderer.shadowMap.enabled!==shadows){
-      renderer.shadowMap.enabled=shadows
-      scene.traverse(n=>{if(n.material)n.material.needsUpdate=true})
-    }
-    renderer.setPixelRatio(ratio)
-    renderer.setSize(innerWidth,innerHeight,false)
-    camera.aspect=innerWidth/innerHeight
-    camera.fov=innerWidth<innerHeight?64:52
-    redraw=true
-    lens.update(0,settings.quality,settings.shake?trauma:0)
-    camera.updateProjectionMatrix()
-  }
-  function resetCamera(){
-    pitch=.124;eyeY=undefined;zoom=6.17;camDistance=zoom
-    red=trauma=freeze=combatCamera=manualView=0;drag=null
-    impactAge=1;impactSide=0
-  }
-  function resetPresentation(p){
-    resetCamera()
-    ui.clear()
-    hero.reset(p,time)
-    hero.root.rotation.y=p.yaw
-    tracks(0,p,true)
-    for(const light of lights)light.intensity=0
-    effects.update(10,time,camera)
-    world.resetRipples()
-    lens.update(10,settings.quality,0)
-  }
-  function change(key,val){
-    settings[key]=val
-    try{localStorage.setItem(settingsKey,JSON.stringify(settings))}catch{}
-    if(key==='quality')resize()
-    if(key==='mute')audio.setMuted(val)
-  }
-  function restart(){
-    destruction.reset();buildings?.reset()
-    game=createAdventure(emit,null,height,buildings);game.store()
-    ending=null;time=0;resetPresentation(game.player)
-  }
-  function release(){
-    attack=false;drag=stick=null;stickX=stickZ=0;keys.clear()
-    $('pad').firstChild.style.transform=''
-  }
-  function pause(val){
-    paused=val;release()
-    audio.update(0,{paused,running:!paused})
-  }
-  function action(name,down=true){
-    if(name==='attack')attack=down
-    if(down&&!paused)game.cast(name)
-  }
-  ui=createUI({game:()=>game,settings,change,action,restart,pause,paused:()=>paused})
-  resize();window.addEventListener('resize',resize)
-  audio.setMuted(settings.mute)
-  let unlocked=false
-  function unlock(){if(!unlocked){audio.unlock();unlocked=true}}
-  addEventListener('pointerdown',unlock,{capture:true})
-  const keyMap={KeyQ:'ice',KeyE:'fire',KeyR:'storm',ShiftLeft:'dash',ShiftRight:'dash',Space:'jump',KeyJ:'attack'}
-  addEventListener('keydown',e=>{
-    if(e.ctrlKey||e.metaKey||e.altKey)return
-    unlock()
-    const k=e.code
-    if(e.repeat){if(!paused)e.preventDefault();return}
-    if(k==='Escape'){paused?ui.close():ui.show('settings');return}
-    if(k==='KeyM'||k==='KeyH'){ui.show(k==='KeyM'?'map':'guide');return}
-    if(paused)return
-    if(k==='KeyF'){game.interact();return}
-    if(['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k)||keyMap[k]){
-      e.preventDefault()
-      keys.add(k);if(keyMap[k])game.cast(keyMap[k])
-    }
-  })
-  addEventListener('keyup',e=>keys.delete(e.code))
-  addEventListener('blur',()=>{release();if(!paused&&game.player.battle)ui.show('settings')})
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){release();audio.update(0,{paused:true});last=0}
-  })
-  canvas.oncontextmenu=e=>e.preventDefault()
-  canvas.onpointerdown=e=>{
-    if(paused||drag)return
-    canvas.setPointerCapture(e.pointerId)
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,down:performance.now(),button:e.button,moved:false}
-  }
-  canvas.onpointermove=e=>{
-    if(!drag||drag.id!==e.pointerId||paused)return
-    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-    if(!drag.moved&&Math.hypot(dx,dy)<4)return
-    drag.moved=true;manualView=1.6
-    game.yaw-=dx*.0048*settings.sens
-    pitch=clamp(pitch+dy*.0032*settings.sens,-.17,.96)
-    drag.x=e.clientX;drag.y=e.clientY
-  }
-  canvas.onpointerup=e=>{
-    if(drag?.id!==e.pointerId)return
-    if(!drag.moved&&drag.button===0&&!drag.held)game.cast('attack')
-    drag=null
-  }
-  canvas.onpointercancel=()=>{drag=null}
-  canvas.onwheel=e=>{if(!paused)zoom=clamp(zoom+e.deltaY*.0045,3.6,11)}
-  const pad=$('pad')
-  pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);stick=e.pointerId;pad.onpointermove(e)}
-  pad.onpointermove=e=>{
-    if(stick!==e.pointerId)return
-    const r=pad.getBoundingClientRect(),x=(e.clientX-r.x)/r.width-.5,z=(e.clientY-r.y)/r.height-.5
-    const k=Math.max(.32,Math.hypot(x,z))
-    stickX=x/k;stickZ=z/k
-    pad.firstChild.style.transform='translate('+stickX*35+'px,'+stickZ*35+'px)'
-  }
-  pad.onlostpointercapture=()=>{stick=null;stickX=stickZ=0;pad.firstChild.style.transform=''}
-  function input(dt){
-    const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
-    if(keys.has('ArrowLeft')||keys.has('ArrowRight'))manualView=1.6
-    game.yaw+=axis('ArrowLeft','ArrowRight')*dt*2.6*settings.sens
-    pitch=clamp(pitch+axis('ArrowDown','ArrowUp')*dt*1.36,-.17,.96)
-    if(drag&&!drag.moved&&drag.button===0&&performance.now()-drag.down>135)drag.held=true
-    const yaw=game.yaw,dx=axis('KeyD','KeyA')+stickX,dz=axis('KeyS','KeyW')+stickZ
-    const held=attack||keys.has('KeyJ')||!!(drag?.held&&!drag.moved)
-    return {x:dx*cos(yaw)+dz*sin(yaw),z:dz*cos(yaw)-dx*sin(yaw),yaw,attack:held}
-  }
-  function orbit(p,dt){
-    const close=game.enemies.some(e=>e.angry&&e.hp&&distance(e,p)<10)
-    manualView=Math.max(0,manualView-dt)
-    if(close&&p.hp&&!manualView&&!drag?.moved&&p.action!=='dash'){
-      // Reacquire the boss after a roll through its legs, leaving free look in control.
-      const dragon=game.enemies.find(e=>e.kind==='dragon'&&e.hp&&e.angry)
-      if(dragon&&distance(dragon,p)<9){
-        const target=Math.atan2(p.x-dragon.x,p.z-dragon.z)
-        const delta=target-game.yaw
-        game.yaw+=Math.atan2(sin(delta),cos(delta))*(1-Math.exp(-dt*7.1))
-      }
-    }
-    combatCamera=T.MathUtils.damp(combatCamera,close?1:0,close?4.5:2.5,dt)
-    const tilt=pitch+combatCamera*.245
-    const aim=T.MathUtils.smoothstep(zoom,3.6,6.17)
-    const yaw=game.yaw, base=height(p.x,p.z),eye=base+1.31+.9*aim+(p.y-base)*.65
-    eyeY=eyeY===undefined?eye:T.MathUtils.damp(eyeY,eye,18,dt)
-    const sx=sin(yaw)*cos(tilt),sz=cos(yaw)*cos(tilt),sy=sin(tilt)
-    let end=zoom+combatCamera*1.55
-    for(let i=.4;i<=end;i+=.22){
-      const x=p.x+sx*i,z=p.z+sz*i,y=eyeY+sy*i
-      if((buildings?buildings.wall(x,y,z):wall(x,y,z))||height(x,z)>y-.28){end=Math.max(1.18,i-.32);break}
-    }
-    camDistance=camDistance>end?end:T.MathUtils.damp(camDistance,end,8,dt)
-    const d=camDistance
-    camera.position.set(p.x+sx*d,eyeY+sy*d,p.z+sz*d)
-    camera.rotation.set(-tilt,yaw,0,'YXZ')
-    if(settings.shake&&(trauma>0||impactAge<.26)) {
-      const kick=trauma*trauma
-      const recoil=impactSide*Math.exp(-impactAge*16)*cos(impactAge*37)
-      camera.translateX(.075*recoil+.045*sin(time*96)*kick)
-      camera.position.y+=cos(time*67)*kick*.053
-      camera.rotation.z+=recoil*.012
-      camera.position.addScaledVector(camera.getWorldDirection(direction),-.16*kick)
-    }
-    camera.fov=(innerWidth<innerHeight?64:52)+(settings.shake?trauma*1.65:0)+(p.action==='dash'?sin(p.phase*PI)*4:0)
-    camera.updateProjectionMatrix()
-    camera.updateMatrixWorld()
-  }
-  function animate(dt){
-    const p=game.player
-    orbit(p,dt)
-    hero.root.position.set(p.x,p.y,p.z)
-    const d=p.yaw-hero.root.rotation.y
-    hero.root.rotation.y+=Math.atan2(sin(d),cos(d))*(1-Math.exp(-dt*(p.action==='idle'?20:44)))
-    hero.update(dt,time,p)
-    ground(heroShadow,p);heroShadow.visible=p.hp>0
-    world(dt,time,p,camera,game.taken,settings.quality)
-    tracks(dt,p)
-    landmarks(dt,time,p)
-    for(const update of sideScenes)update(dt,time,p,settings.quality)
-    starDial(dt,time,game,settings.quality)
-    trailLights(game,time)
-    for(const [e,b] of beasts)if(!game.enemies.includes(e)){
-      scene.remove(b.root,b.shade,b.warn.root)
-      b.warn.dispose()
-      b.dispose();beasts.delete(e)
-    }
-    for(const e of game.enemies){
-      const d=distance(e,p)
-      if(d>84&&!beasts.has(e))continue
-      if(!beasts.has(e))monster(e)
-      const b=beasts.get(e)
-      b.root.visible=d<84;b.shade.visible=d<43&&e.hp>0
-      b.warn.update(e.warning)
-      if(!b.root.visible)continue
-      b.root.position.set(e.x,e.y,e.z);b.root.rotation.y=e.yaw
-      b.update(dt,time,e);ground(b.shade,e)
-    }
-    lights.forEach(l=>{l.intensity*=Math.exp(-dt*5)})
-    $('feedback').style.opacity=red
-    effects.update(dt,time,camera,settings.quality)
-    destruction.update(dt)
-    buildings?.update(dt)
-    lens.update(dt,settings.quality,settings.shake?trauma:0)
-    ui.update(dt,game,camera)
-  }
-  function frame(now){
-    requestAnimationFrame(frame)
-    const elapsed=last?Math.min((now-last)*.001,.08):.0167;last=now
-    if(document.hidden)return
-    if(!paused){
-      const stopped=Math.min(freeze,elapsed)
-      freeze-=stopped
-      const dt=elapsed-stopped
-      time+=dt
-      impactAge+=elapsed
-      trauma=Math.max(0,trauma-elapsed*3.7);red=Math.max(0,red-elapsed*2)
-      const control=input(dt)
-      const steps=Math.max(1,Math.ceil(dt*60))
-      for(let i=0;i<steps;i++)game.step(dt/steps,control)
-      animate(dt)
-      audio.update(dt,{paused:false,running:true,battle:game.player.battle,river:shore(game.player.x,game.player.z)<12})
-      if(ending&&(ending.delay-=dt)<=0){ui.show(ending.name);ending=null}
-    }
-    if(!paused||redraw){
-      renderer.render(scene,camera)
-      redraw=false
-    }
-  }
-  // Queue an actual draw while the loading screen is opaque. Compiling alone
-  // leaves first-use uploads for seal textures, ice refraction and 3D noise
-  // on the critical path of the player's first combo.
-  hero.reset(game.player,time)
-  animate(0)
-  const {x,z,yaw}=game.player
-  const tx=x-8*sin(yaw),tz=z-8*cos(yaw),ty=height(tx,tz)
-  for(const spell of ['ice','fire','storm'])effects.cast(spell,tx,ty,tz,yaw)
-  effects.impact({target:{x:tx,y:ty,z:tz},heavy:true},{x,z,yaw,action:'slash3'})
-  effects.update(.37,time,camera,settings.quality)
-  destruction.impact({kind:'ice',x:0,z:45})
-  destruction.update(.04)
-  await Promise.all([document.fonts.ready,renderer.compileAsync(scene,camera)])
-  renderer.setScissor(0,0,16,16)
-  renderer.setScissorTest(true)
-  renderer.render(scene,camera)
-  renderer.setScissorTest(false)
-  effects.update(10,time,camera)
-  destruction.reset()
-  await new Promise(resolve=>requestAnimationFrame(resolve))
-  frame(performance.now())
-  $('loading').classList.add('ready')
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {hero,villager} from './ranger.js'
+import {wolf} from './beasts.js'
+import skyURL from './altai.jpg'
+import {tex,Form,rng,glow,group,vec,stain,haze} from './art.js'
+import atlas from './mat.jpg'
+import street from './stone.webp'
+import ice from './Ice.wav'
+import fire from './Fire.wav'
+import bolt from './Storm.wav'
+import slash from './Slash.wav'
+const {PI,sin,cos,hypot,atan2,abs,max,min}=Math,rand=rng(89),V=vec,A=PI/2
+const scene=new T.Scene,cam=new T.PerspectiveCamera(34,1,.15,125),r=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:false,preserveDrawingBuffer:!!window.capture})
+r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
+function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setPixelRatio(min(1.25,devicePixelRatio,1600/innerWidth));r.setSize(innerWidth,innerHeight,false)}
+onresize=resize;resize()
+scene.background=new T.Color(0xb2c4db);scene.fog=new T.FogExp2(0xa1b6d0,.009)
+let sun=new T.DirectionalLight(0xffdfbf,1.87)
+sun.position.set(-17,24,12);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)
+Object.assign(sun.shadow.camera,{left:-27,right:27,top:27,bottom:-27,near:.5,far:85});sun.shadow.normalBias=.032;sun.shadow.bias=-.00022
+const ambient=new T.HemisphereLight(0xa3c5ff,0x978aa6,1.34);scene.add(sun,sun.target,ambient)
+const models=[],walls=[],lamps=[],emissions=[],locals=[],audio={r:ice,f:fire,t:bolt,j:slash},log=[]
+const cube=new T.BoxGeometry(),ball=new T.SphereGeometry(1,12,8),pipe=new T.CylinderGeometry(1,1,1,16),cache={}
+function mesh(p,geo,m,x,y,z,w=1,h=1,d=1){
+ if(typeof m==='number')m=cache[m]??=new T.MeshStandardMaterial({color:m})
+ let o=new T.Mesh(geo,m);o.position.set(x,y,z);o.scale.set(w,h,d);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const box=(p,m,...v)=>mesh(p,cube,m,...v),cyl=(p,m,x,y,z,w,h)=>mesh(p,pipe,m,x,y,z,w,h,w)
+function beam(p,m,l,b,w,d=w){let v=b.clone().sub(l),mid=b.clone().lerp(l,.5),o=box(p,m,...mid.toArray(),v.length(),w,d);o.quaternion.setFromUnitVectors(V(1,0,0),v.normalize());return o}
+function bake(p){
+ let parts=new Map
+ for(let o of [...p.children])if(o.isMesh&&!o.material.transparent){
+ o.updateMatrix();let geo=o.geometry.clone().applyMatrix4(o.matrix)
+ if(!geo.index)geo.setIndex(Array.from({length:geo.attributes.position.count},(_,i)=>i))
+ if(!parts.has(o.material))parts.set(o.material,[])
+ parts.get(o.material).push(geo);p.remove(o)}
+ for(let [m,arr] of parts)mesh(p,mergeGeometries(arr),m,0,0,0)
 }
-play().catch(e=>{
-  console.error(e)
-  $('loading').querySelector('small').textContent='加载失败，请使用支持 WebGL 2 的浏览器并启用硬件加速。'
-})
+const lampMat=new T.MeshBasicMaterial({color:0xffd36d}),metal=0x3e4149,snow=0xe5efff
+let wood,oak,slate,rock,lime
+function mat(im,x,y,n,color){
+ let c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(im,x*n+5,y*n+5,n-10,n-10,0,0,512,512)
+ let map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.wrapS=map.wrapT=T.RepeatWrapping
+ return new T.MeshStandardMaterial({map,color,bumpMap:map,bumpScale:.13,roughness:.86})}
+function house(x,z,angle,w,h,d,id){
+ let p=group(scene,x,terrace(x,z),z);p.rotation.y=angle
+ let peak=w*(.39+.054*(id%3)),rise=peak/(w/2),slope=Math.atan(rise),e=w/2+.53,L=e/cos(slope),top=h+peak
+ const panel=terrace(x,z)?wood:id%3?lime:wood
+ box(p,rock,0,.44,0,w+.24,.88,d+.23);box(p,panel,0,(h+.7)/2,0,w,h-.7,d)
+ for(let s of [-1,1]){
+ let q=s*d/2
+ for(let j of [-1,1]){
+ box(p,oak,j*(w/2-.06),h/2,q,.28,h,.3)
+ box(p,rock,j*(w/2-.06),.47,q,.51,.94,.51)
+ }
+ for(let v of [.89,h*.62,h]){box(p,wood,0,v,q,w+.45,.23,.27);box(p,wood,s*w/2,v,0,.28,.23,d+.34)}
+ for(let j of [-1,1]){
+ let u=j*w*.324
+ box(p,wood,u*.65,h/2,q,.19,h,.24)
+ beam(p,wood,V(j*(w/2-.2),h-.22,q+s*.09),V(u*.69,h*.62,q+s*.09),.19,.21)
+ box(p,oak,u,1.92,q,1.23,1.55,.35);box(p,lampMat,u,1.94,q+s*.187,.92,1.15,.06)
+ for(let k of [-1,0,1])box(p,oak,u+k*.31,1.94,q+s*.23,.055,1.19,.07)
+ box(p,oak,u,2.04,q+s*.24,1.02,.067,.08);box(p,snow,u,1.23,q+s*.14,1.33,.12,.36)
+ for(let k of [-1,1]){let v=k*d*.24;box(p,wood,s*w/2,h/2,v,.23,h,.26)}
+ }
+ for(let v of [-1,1]){
+ box(p,oak,s*w/2,2,v*d*.29,.34,1.47,1.37)
+ box(p,lampMat,s*(w/2+.177),2,v*d*.29,.05,1.14,1.08)
+ box(p,wood,s*(w/2+.22),2,v*d*.29,.08,1.16,.08)
+ box(p,wood,s*(w/2+.22),2,v*d*.29,.08,.08,1.16)
+ }
+ let mid=s*e/2,y=top-rise*e/2
+ box(p,slate,mid,y,0,L,.24,d+1.22).rotation.z=-s*slope
+ // Edge build-up of frost
+
+ // Vary depth and coverage continuously over the slope.
+ let geo=new T.PlaneGeometry(1,1,52,42),attr=geo.attributes.position
+ for(let j=0;j<attr.count;j++){
+   let u=attr.getX(j)+.5,v=attr.getY(j)+.5
+   let noise=sin(v*13+id)*.08+sin(31*v+id)*.046+cos(v*46+u*18)*.024+.042*rand()
+   let ridge=(.33+noise+sin(id*4)*.12-u)*1.32
+   let edge=u-.91+.4*noise
+   let h=Math.min(.13,Math.max(ridge,edge*2,(Math.abs(v-.5)-.44)*2+noise*.5))
+   attr.setXYZ(j,s*e*u,top-u*rise*e+.144+h+.034*rand(),-s*(v-.5)*(d+1.25))
+ }
+ geo.computeVertexNormals()
+ roofCap(p,geo,s,e,rise,top,d)
+ box(p,oak,s*e,top-e*rise-.12,0,.28,.34,d+1.52)
+ for(let j=0;j<9;j++)box(p,wood,s*(e-.24),top-e*rise-.29,(j-4)*d/8,.98,.18,.18).rotation.z=-s*slope
+ for(let j=-7;j<=7;j++){
+ let u=j*w/15,v=peak-abs(u)*rise;box(p,oak,u,h+v/2,q,w/15+.005,v,.18)}
+ beam(p,wood,V(-e,top-e*rise,q+s*.64),V(0,top+.05,q+s*.64),.3,.33)
+ beam(p,wood,V(e,top-e*rise,q+s*.64),V(0,top+.05,q+s*.64),.3,.33)
+ box(p,wood,0,h+peak*.46,q+s*.14,.23,peak,.23)
+ box(p,wood,0,h+.25,q+s*.18,w,.21,.26)
+ box(p,oak,0,h+.93,q+s*.21,1,1.18,.2);box(p,lampMat,0,h+.93,q+s*.337,.74,.91,.05)
+ box(p,wood,0,h+.93,q+s*.38,.08,1,.08);box(p,wood,0,h+.93,q+s*.38,.9,.08,.08)
+ }
+ box(p,oak,0,1.48,d/2+.12,1.98,2.98,.26)
+ for(let j=-3;j<=3;j++)box(p,wood,j*.225,1.45,d/2+.29,.214,2.76,.12)
+ for(let s of [-1,1]){box(p,metal,0,1.5+s*.8,d/2+.38,1.59,.105,.07);box(p,wood,s,1.6,d/2+.3,.19,3.2,.26)}
+ mesh(p,ball,0xd99a3b,.56,1.56,d/2+.48,.1,.1,.1)
+ for(let j=0;j<3;j++)box(p,rock,0,.075+j*.105,d/2+.93-j*.33,2.48,.15,.51)
+ box(p,wood,0,3.24,d/2+.51,2.54,.22,1.1).rotation.x=.26
+ box(p,snow,0,3.39,d/2+.51,2.57,.12,1.12).rotation.x=.26
+ box(p,wood,0,top+.08,0,.41,.43,d+1.66);box(p,snow,0,top+.34,0,.5,.16,d+1.62)
+ for(let side of [-1,1]){
+ for(let j of [-1,1])beam(p,wood,V(0,top-.32,side*(d/2+.28)),V(j*w*.39,h+.24,side*(d/2+.28)),.17,.15)
+ }
+ for(let [u,v]of [[-.26*w,-d*.24]]){box(p,rock,u,top-.46,v,.85,3.28,.89);box(p,oak,u,top+1.15,v,1.15,.23,1.2);box(p,snow,u,top+1.3,v,1.19,.13,1.26)}
+ bake(p)
+ const shade=stain(p,0x131727,1,.96);shade.scale.set(w*1.95,1,d*2);shade.position.y=.19
+ for(let child of p.children){child.material=child.material.clone();child.userData.base=child.material.opacity;child.material.transparent=true}
+ models.push({p,x,z,angle,w,d,top,fade:1})
+ walls.push({x,z,angle,w:w/2+.29,d:d/2+.39})
+}
+function cargo(x,z,n){
+ let p=group(scene,x,0,z)
+ for(let j=0;j<n;j++){
+ let X=j%3*1.02,Z=j>2?.04:0,y=j>2?1.17:0
+ if(j%3===1){
+ box(p,wood,X,y+.52,Z,1,1,1)
+ for(let s of [-1,1]){
+ box(p,oak,X+s*.45,y+.5,Z,.1,1.07,1.09);box(p,oak,X,y+.51+s*.46,Z,1.04,.11,1.1)
+ box(p,oak,X,y+.5,Z+s*.52,1.29,.11,.095).rotation.z=.77}
+ }else{
+ cyl(p,wood,X,y+.55,Z,.445,1.1)
+ for(let dy of [.12,.34,.89,1.05])cyl(p,metal,X,y+dy,Z,.463,.073)
+ cyl(p,j%2?wood:snow,X,y+1.115,Z,.413,.033)}
+ }
+ bake(p);stain(p,0x1a1723,4,.86).position.set(.85,.17,0)
+ walls.push({x:x+.94,z,w:1.63,d:.72,angle:0})
+}
+function lantern(x,z){
+ let p=group(scene,x,0,z)
+ cyl(p,metal,0,1.43,0,.085,2.86);cyl(p,rock,0,.34,0,.22,.68)
+ box(p,lampMat,0,2.98,0,.48,.74,.48)
+ for(let j of [-1,1])for(let k of [-1,1])box(p,metal,j*.24,3,k*.24,.052,.8,.052)
+ for(let y of [2.58,3.4])box(p,metal,0,y,0,.71,.11,.71)
+ mesh(p,new T.ConeGeometry(.52,.42,4),snow,0,3.65,0).rotation.y=.78
+ bake(p);glow(p,0,3,0,2.6,0xff9b2a,.74)
+ lamps.push(V(x,2.84,z))
+ walls.push({x,z,w:.38,d:.38,angle:0})
+}
+function paving(image){
+ let c=document.createElement('canvas');c.width=c.height=2048;let g=c.getContext('2d')
+ for(let i=0;i<8;i++)for(let j=0;j<8;j++)g.drawImage(image,i*256,j*256,256,256)
+ let data=g.getImageData(0,0,2048,2048),b=data.data
+ let noise=Array.from({length:65536},rand)
+ function N(x,y){let u=x|0,v=y|0,h=x-u,k=y-v,i=(u+v*256)&65535
+ return (noise[i]*(1-h)+noise[i+1&65535]*h)*(1-k)+(noise[i+256&65535]*(1-h)+noise[i+257&65535]*h)*k}
+ function snowAt(i,j){let x=abs(i-1024)/32,z=abs(j-1024)/32
+ return min(x-2.4,z-2.12,hypot(x,z)-7.4)+3.7*(N(i/117,j/117)-.49)+1.38*(N(i/33,j/33)-.5)+.67*N(i/9,j/9)+.31*N(i/3,j/3)}
+ for(let j=0;j<2048;j++)for(let i=0;i<2048;i++){
+ let f=min(1,max(0,(snowAt(i,j)+.22)*2.8)),idx=4*(j*2048+i),t=rand()*11+N(i/31,j/31)*10
+ b[idx]=b[idx]*(1-f)+(205+t)*f;b[idx+1]=b[idx+1]*(1-f)+(214+t)*f;b[idx+2]=b[idx+2]*(1-f)+(232+t)*f}
+ g.putImageData(data,0,0)
+ let map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
+ let geo=new T.PlaneGeometry(64,64,200,200);geo.rotateX(-A)
+ let attr=geo.attributes.position
+ for(let i=0;i<attr.count;i++){let x=attr.getX(i),z=attr.getZ(i)
+ attr.setY(i,min(1,max(0,min(abs(z-24),abs(x+32))-2.55))*.15*min(1,max(0,snowAt(x*32+1024,z*32+1024)/1.4))*(.84+.16*sin(x*2+z)))}
+ geo.computeVertexNormals()
+ let m=mesh(scene,geo,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.21}),OX,0,OZ);m.castShadow=false;winterPaving(m.material)
+}
+const p={x:0,z:2,vx:0,vz:0,face:2.92,air:0,flash:0},state={p,height:b=>floorAt(b.x,b.z),surface:a=>(onSheet(a)||frozen42(a.x,a.z))?'ice':''}
+let cat,now=0,angle=0,zoom=26,pitch=.70,drag=null,focus=V(0,2.8,2),cool=0,mode='r',modeTime=-9,aim=V(0,0,-1),animals=[],pool=[],keys=new Set
+const ray=new T.Raycaster,flat=new T.Plane(V(0,1,0),0),pointer=new T.Vector2(0,.7)
+function wolves(){
+ for(let [i,b]of animals.entries()){b.x=[-2.6,0,2.6][i];b.z=-3;b.hp=4;b.dead=0;b.stun=0;b.flash=0;b.face=0}
+}
+function cast(k){
+ if(battle||ride||contest||cool>0)return
+ if(k!=='j')mode=k
+ cool=k==='j'?.41:1.46
+ p.action={k,age:0,duration:k==='j'?.4:.71,hit:k==='j'?.135:.275,combo:0}
+ ray.setFromCamera(pointer,cam)
+ flat.constant=-height(p.x,p.z);let q=ray.ray.intersectPlane(flat,V())
+ if(q){aim.copy(q).sub(V(p.x,height(p.x,p.z),p.z)).normalize();if(aim.lengthSq()<.5)aim.set(0,0,-1)}
+ p.face=atan2(aim.x,aim.z)
+ if(window.capture)log.push([window.frameNo,k]);else{let a=new Audio(audio[k]||audio.t);a.volume=.42;a.play().catch(()=>{})}
+}
+onkeydown=e=>{
+ if(e.target.tagName==='INPUT'){if(e.key==='Escape')toggle();return}if(e.key==='F2'){e.preventDefault();if(!e.repeat){
+  quality39=(quality39+1)%3
+  const badge=$('quality');badge.hidden=false;badge.textContent=['均衡','流畅','清晰'][quality39]+' · F2';clearTimeout(badge.timer);badge.timer=setTimeout(()=>badge.hidden=true,1600)
+ }return}
+ enableSound();if(e.repeat||e.ctrlKey||e.altKey)return
+ let k=e.key.toLowerCase();if(k==='y'&&battle&&$('chart').hidden){beginDuel();return}if(battle){e.preventDefault();if(k==="j")keys.add(k);combatKey(k);return}if(k===' '&&contest)e.preventDefault();if(trailKeys(k))return;keys.add(k)
+ if('rftjuio'.includes(k))cast(k)
+ 
+ if(k==='b'&&D(OX,OZ)<12)wolves()
+ 
+}
+onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>{drag=null;keys.clear()}
+onwheel=e=>{if(battle||!$('chart').hidden)return;zoom=min(36,max(10,zoom+e.deltaY*.014))}
+r.domElement.onpointerdown=e=>{drag=[e.clientX,e.clientY];r.domElement.setPointerCapture(e.pointerId)}
+onpointermove=e=>{
+ if(drag&&!contest&&!battle){angle-=(e.clientX-drag[0])*.006;pitch=min(1.19,max(.09,pitch+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]}
+ else pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
+}
+onpointerup=()=>drag=null
+function ok(x,z,pad=0){return inWorld(x,z)&&!blocked42(x,z,pad)&&canCross(x,z)}
+const lights=[0,1,2,3,4].map(()=>{let l=new T.PointLight(0xff9f49,0,8,1.6);scene.add(l);return l})
+const gem=new T.OctahedronGeometry(1),colors={r:0x55deff,f:0xff5b10,t:0x9c68ff,j:0xe1fbff}
+function shot(x,z,q,start,len,small,k){
+ let main=group(scene,x,height(x,z),z),color=colors[k],tip=mesh(main,gem,new T.MeshBasicMaterial({color:0xecffff}),0,1,0,.082,.09,.42)
+ tip.castShadow=false;tip.rotation.y=q
+ let star=glow(main,0,0,0,small?.4:.83,0xffffff,.96)
+ tip.userData.star=star
+ let flare=glow(main,0,1,0,small?.82:1.34,color,.95)
+ let trail=new T.Line(new T.BufferGeometry().setFromPoints(Array.from({length:14},()=>V())),new T.LineBasicMaterial({color,transparent:true,blending:T.AdditiveBlending}))
+ main.add(trail);trail.frustumCulled=false
+ pool.push({main,tip,flare,trail,color,x,z,q,start,len,small,k,speed:small?.42:.5,hit:false})
+}
+function vfx(){
+ if(battle){impact(p.action.k);return}
+ if(p.action.k==='r'){iceWave();riverSpell()}
+ if('ftuio'.includes(p.action.k)){unleash(p.action.k);return}
+ let origin=V(p.x,0,p.z),q=p.face,k=p.action.k
+ for(let i=-3;i<=3;i++){
+ let angle=q+i*.32,len=5.9+cos(i*3)*.86
+ if(k==='f'){angle=i*2*PI/7;len=3.8}
+ if(k==='j'){if(i!==0)continue;len=1.83}
+ shot(origin.x,origin.z,angle,now+.025*abs(i),len,false,k)
+ }
+}
+function updateFx(){
+ for(let i=pool.length-1;i>=0;i--){
+ let o=pool[i],{x,z,q,start,tip,flare,trail,main,small,k,len}=o,u=(now-start)/o.speed
+ main.visible=u>=0;if(u<0)continue
+ const at=(t,v)=>v.set(sin(q)*t*len,(k==='t'?7*(1-t):1)+sin(t*PI)*(small?.53:1.3),cos(q)*t*len)
+ at(min(1,u),tip.position);flare.position.copy(tip.position);tip.userData.star.position.copy(tip.position)
+ let attr=trail.geometry.attributes.position
+ for(let j=0;j<14;j++){let v=at(min(1,max(0,u-j*.031)),V());attr.setXYZ(j,v.x+(k==='t'?.15*sin(j*57+now*20):0),v.y,v.z)}
+ attr.needsUpdate=true
+ let X=x+tip.position.x,Z=z+tip.position.z
+ for(let b of animals)if(b.hp>0&&b.stun<=0&&hypot(X-b.x,Z-b.z)<(small?.96:1.35)){b.hp=max(0,b.hp-(small?1:2));b.stun=.24;b.flash=.13;b.dead=.43}
+ if(u>=1&&!o.hit){
+ o.hit=true;flare.scale.setScalar(small?1.22:3.55)
+ if(!small&&k!=='j')for(let j=0;j<6;j++)shot(X,Z,j*1.047+q,now,1.8+rand()*2.6,true,k)
+ }
+ if(u>1){tip.userData.star.material.opacity=max(0,1-(u-1)*2)
+ if(!small){tip.userData.star.scale.setScalar(1.83);for(let j=0;j<14;j++){let a=j*2.4,rad=(u-1)*6*(.68+.3*cos(j*5))
+ attr.setXYZ(j,tip.position.x+sin(a)*rad,tip.position.y+cos(a)*rad,tip.position.z+sin(a*2)*rad*.6)}}
+ flare.material.opacity=max(0,1-(u-1)*1.86);tip.visible=false}
+ if(u>1.55){scene.remove(main);trail.geometry.dispose();trail.material.dispose();tip.material.dispose();flare.material.dispose();tip.userData.star.material.dispose();pool.splice(i,1)}
+ }
+ for(let i=0;i<3;i++){
+ let l=lights[i],o=pool.filter(o=>!o.small)[i*3]||pool[i*7]
+ l.intensity=0
+ if(o&&o.main.visible){l.position.copy(o.main.position).add(o.tip.position);l.position.y=max(l.position.y,1.5);l.color.set(o.color);l.intensity=(o.small?8:o.hit?36:19)*o.flare.material.opacity}
+ }
+}
+function step(dt){
+ if(!$('chart').hidden)return;if(battle?.pause||battle?.end)return;if(battle?.freeze>0){let gap=min(dt,battle.freeze);battle.freeze-=gap;dt-=gap;if(dt<.00001)return}now+=dt;cool-=dt;track(dt);if(battle)fight(dt)
+ let x=+keys.has('d')-keys.has('a'),z=+keys.has('s')-keys.has('w'),l=(keys.has('shift')?8.2:5.4)/max(1,hypot(x,z)),s=sin(angle),c=cos(angle)
+ if(!battle&&!contest&&!ride&&!lift)l*=powderSpeed()*snowPace();if(lift||ride||contest||battle&&(battle.end||p.down||p.roll)){x=z=0;l=0}let m=p.action
+ if(m){l*=.32;m.age+=dt;if(!m.cast&&m.age>m.hit){m.cast=true;vfx()}if(m.age>m.duration)p.action=null}
+ if(m?.advance){
+ let t=min(1,m.age/m.hit),dist=m.advance*t*t*(3-2*t),delta=dist-(m.moved||0)
+ let ax=p.x+sin(p.face)*delta,az=p.z+cos(p.face)*delta;if(ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
+ }
+ let grip=(onSheet(p)||frozen42(p.x,p.z))&&!p.air&&!p.roll&&!p.down?(x||z?5.6:2.25):19
+ let follow=1-Math.exp(-grip*dt);if(!ride&&!lift&&!contest)surfaceMotion(dt)
+ p.vx+=((x*c+z*s)*l-p.vx)*follow;p.vz+=((z*c-x*s)*l-p.vz)*follow
+ if(!m&&(x||z))p.face=atan2(p.vx,p.vz)
+ if(battle&&onIce(p)) {p.vx=p.vx*.35+(battle.slideX||0)*.65;p.vz=p.vz*.35+(battle.slideZ||0)*.65}
+ if(battle){battle.slideX=p.vx;battle.slideZ=p.vz}
+ if(ok(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
+ if(ok(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
+ focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:2.8)+height(p.x,p.z),p.z),1-Math.exp(-(contest?18:9)*dt))
+ if(battle)focus.lerp(V((p.x+battle.b.x)*.36,1.15,-64+(p.z+65)*.4+(battle.b.z+65)*.34),1-Math.exp(-6*dt))
+ cam.position.copy(focus).add(V(s*cos(pitch),sin(pitch),c*cos(pitch)).multiplyScalar(zoom))
+ if(battle)combatCamera(dt)
+ worldSky.position.set(cam.position.x,54+height(p.x,p.z),cam.position.z);cam.position.y=max(cam.position.y,height(cam.position.x,cam.position.z)+1.9);cam.lookAt(focus);cam.updateMatrixWorld();for(const o of signs){let v=o.getWorldPosition(V()).applyMatrix4(cam.matrixWorldInverse);o.visible=-v.z>zoom*(contest?1.6:.71)&&-v.z<60}
+ for(let o of models){
+ let dx=o.x-p.x,dz=o.z-p.z,d=dx*s+dz*c
+ let blocked=(d>0&&abs(dx*c-dz*s)<max(o.w,o.d)*.7&&d<(o.top-1)/Math.tan(pitch)+o.d*.68);o.fade+=((blocked?.105:1)-o.fade)*(1-Math.exp(-18*dt));for(let m of o.p.children){m.material.opacity=o.fade*m.userData.base;m.material.depthWrite=o.fade>.85&&!m.material.map?.isCanvasTexture?true:o.fade>.85&&m.userData.base===1}
+ }
+ lamps.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus))
+ for(let j=0;j<2;j++){lights[j+3].position.copy(lamps[j]);lights[j+3].intensity=(12+19*climate.dark)+sin(now*5+j);lights[j+3].color.set(0xff9e3d)}
+ winterTick(dt);lifeTick(dt);tickAtlas(dt);tickWaves(dt);cat.update(state,now,dt);for(let f of locals)f(now,p)
+ updateFx();tickElements(dt);if(battle)paintDuel(dt);mixLamps()
+ for(let b of animals){b.stun=max(0,b.stun-dt);b.dead=max(0,b.dead-dt);b.flash=max(0,b.flash-dt);b.model.update(b,state,now,dt);b.model.root.visible=!!(b.hp>0||b.dead)}
+ 
+}
+/*VALLEY*/
+async function init(){
+ let [im,road]=await Promise.all([atlas,street].map(async src=>{let i=new Image;i.src=src;await i.decode();return i}))
+ ;[wood,slate,rock,lime,oak]=[0,1,2,3,4].map((v)=>mat(im,v%2,(v>>1)%2,im.width/2,[0xd2b596,0xb3c0d3,0xb4b0b2,0xfff3e7,0x896f67][v]))
+ slate.map.center.set(.5,.5);slate.map.rotation=A;slate.map.repeat.set(1.32,1.54);paving(road)
+ ;[[-9.24,-9.47,.18,6.1,4.7,5.1],[.1,-9,-.055,6.15,4.95,5.2],[9.52,-9.5,-.22,6.2,4.32,5.7],[-11,-.9,1.39,6.2,4.8,5.6],[11.5,-.6,-1.34,6.4,5.28,5.9],[-10,7.8,1.84,5.9,4.8,5.6],[10,8,-1.91,6,4.9,5.4],[26,36,PI,6.6,4.65,5.4],[-10,-17,.06,6.4,5,4.7],[5,-17,.13,6.7,5,5.1]].forEach(([x,z,...v],i)=>house(OX+x,OZ+z,...v,i))
+ for(let v of [[-3.2,-5.92,3],[1.8,-5.77,4],[-7.6,1.6,3],[5.5,3.6,4],[-5.8,6.4,6],[3,8.2,4],[10,-4.8,5]])cargo(OX+v[0],OZ+v[1],v[2])
+ for(let v of [[-5.2,-2.9],[5.57,-3.8],[-4.35,4.72],[4.86,5.33],[-3.64,-12.8],[12,3.8]])lantern(OX+v[0],OZ+v[1])
+ for(let [x,z]of [[-7.45,3.72],[5.9,-5.25],[5.15,7.11],[-3.8,9.2]]){
+ x+=OX;z+=OZ;let shelf=group(scene,x,0,z)
+ for(let j=0;j<3;j++)for(let k=0;k<5-j;k++){
+ let y=.3+j*.33,u=(k+j/2)*.39
+ cyl(shelf,wood,u,y,0,.212,1.83).rotation.x=A
+ cyl(shelf,0xc79769,u,y,.924,.181,.035).rotation.x=A
+ if(j===2)mesh(shelf,ball,snow,u,y+.2,0,.24,.121,.94)
+ }
+ bake(shelf);walls.push({x:x+.8,z,w:1.25,d:1.14,angle:0})}
+ setupTown()
+ cat=hero(scene)
+ 
+ for(let j=0;j<3;j++)animals.push({model:wolf(scene),x:0,z:0,hp:0,face:0,vx:0,vz:0,wind:0,leap:0,flash:0,air:0,dead:0,stun:0})
+ guardian=wolf(scene,true);buildRange();villageLife();finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit();function draw(dt){step(dt);renderAlpine()}
+ draw(.016)
+ prepareSpells()
+ document.querySelector('#load').remove()
+ window.probe={atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
+ if(!window.capture){let last=performance.now();function frameLoop(t){draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}
+}
+init().catch(e=>{console.error(e.stack);document.querySelector('#load').textContent=e.message})
 

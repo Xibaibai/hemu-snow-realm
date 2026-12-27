@@ -1,14 +1,19 @@
 {
-  "name": "hemu-snowbound",
-  "version": "1.0.0",
+  "name": "hemu-snow-realm",
+  "version": "4.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "node build.mjs",
-    "test": "node --test",
-    "test:browser": "node browser-check.mjs"
+    "dev": "node build.mjs && node serve.mjs",
+    "build": "node prepare-map.mjs && node build.mjs",
+    "test": "node access-test.cjs && node atlas-test.cjs && node ice-test.cjs && node element-test.cjs && node life-test.cjs && node trip.cjs",
+    "test:browser": "node access-test.cjs && node atlas-test.cjs"
   },
-  "dependencies": { "three": "0.170.0" },
-  "devDependencies": { "vite": "5.4.21", "esbuild": "0.24.2", "playwright-core": "1.51.1" }
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "playwright-core": "1.51.1"
+  }
 }

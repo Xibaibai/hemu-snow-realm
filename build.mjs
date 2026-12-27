@@ -1,13 +1,19 @@
 import {build} from 'esbuild'
-import {mkdir, readFile, writeFile} from 'node:fs/promises'
-const js = await build({entryPoints:['main.js'],bundle:true,minify:true,format:'iife',target:'es2020',write:false,loader:{'.png':'dataurl','.jpg':'dataurl','.webp':'dataurl','.glb':'dataurl','.html':'text','.wav':'dataurl'}})
-const css = await build({entryPoints:['style.css'],bundle:true,minify:true,write:false,loader:{'.png':'dataurl','.jpg':'dataurl','.webp':'dataurl'}})
-const license=await readFile('node_modules/three/LICENSE','utf8')
-const page= (await readFile('index.html','utf8'))
- .replace(/<script id="offline-entry">.*?<\/script>/,'')
- .replace('<head>',()=>'<head>\n<!-- Three.js\n'+license+'-->')
- .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+css.outputFiles[0].text+'</style>')
- .replace('<script type="module" src="./main.js"></script>',()=>'<script>'+js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>')
+import {readFile,writeFile,mkdir} from 'node:fs/promises'
+import {fileURLToPath} from 'node:url'
+process.chdir(fileURLToPath(new URL('.',import.meta.url)))
+const html=(await readFile('ui.html','utf8')).replace('/*ATLAS_CSS*/',await readFile('map.css','utf8'))
+const lib=await readFile('node_modules/three/LICENSE','utf8').catch(()=>readFile('../node_modules/three/LICENSE','utf8'))
+const valleyCode=await readFile('valley.js','utf8')
+const winter=await readFile('winter.js','utf8')
+const skiCode=await readFile('carve.js','utf8')
+const art33=(await readFile('alpine.js','utf8'))+await readFile('star.js','utf8')
+const duel=await readFile('duel.js','utf8')
+const expansion=await readFile('wild.js','utf8')+await readFile('frost.js','utf8')+await readFile('glacier.js','utf8')+await readFile('elements.js','utf8')+'\n'+await readFile('ranges.js','utf8')+'\n'+await readFile('life.js','utf8')+'\n'+await readFile('landscape.js','utf8')+'\n'+await readFile('bus.js','utf8')+'\n'+await readFile('atlas42.js','utf8')+'\n'+await readFile('weather42.js','utf8')
+const {outputFiles}=await build({absWorkingDir:process.cwd(),stdin:{contents:(await readFile('main.js','utf8')).replace('/*VALLEY*/',()=>valleyCode+winter+skiCode+art33+duel+expansion),resolveDir:process.cwd()},bundle:true,minify:true,format:'iife',target:'es2020',write:false,loader:{'.wav':'dataurl','.jpg':'dataurl','.webp':'dataurl'}})
+const output=html.replace('<!--GAME-->',()=> '<!--'+lib+'--><script>'+outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>')
 await mkdir('dist',{recursive:true})
-await writeFile('dist/index.html',page)
-console.log('Offline dist/index.html  '+(Buffer.byteLength(page)/1e6).toFixed(2)+' MB')
+await writeFile('dist/index.html',output)
+console.log('dist/index.html',Math.round(Buffer.byteLength(output)/1024),'KB')
+
+
