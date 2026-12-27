@@ -1,6 +1,6 @@
 .mobile{--l:max(14px,env(safe-area-inset-left));--r:max(14px,env(safe-area-inset-right));--b:max(14px,env(safe-area-inset-bottom));user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 .mobile>canvas,#touchPad *{touch-action:none;-webkit-touch-callout:none}
-.mobile footer,.mobile #tip34,.mobile #belt span{display:none}
+.mobile footer,.mobile #belt span{display:none}
 .mobile aside{left:var(--l);top:max(7px,env(safe-area-inset-top));padding:4px 9px}
 .mobile #status{font-size:13px}.mobile #task{font-size:10px}
 .mobile #top{right:var(--r);top:max(7px,env(safe-area-inset-top));gap:4px;max-width:65%}
@@ -18,6 +18,10 @@
 #actions button:first-child:nth-last-child(1){grid-column:2}
 #touchPad button{width:var(--key);height:var(--key);border-radius:50%;padding:0;font-size:14px;font-weight:bold;background:#102a40d9;border:1px solid #ffedcead;color:#fff2d6;box-shadow:0 3px 8px #02182542}
 #touchPad [data-key=e]{background:#855024ed}
+#touchPad [data-key=l]{background:#743b24e8;border-color:#ffbd74}
+.mobile #bossbar{top:max(6px,env(safe-area-inset-top));padding:4px 8px;font-size:12px;letter-spacing:.4px}
+.mobile #tip34{font-size:12px;top:calc(max(6px,env(safe-area-inset-top)) + 48px);left:10%;max-width:80%;white-space:normal;text-shadow:0 1px 4px #112}
+.mobile.dueling #actions [data-key=escape]:nth-child(5){position:fixed;right:var(--r);top:max(6px,env(safe-area-inset-top));width:42px;height:42px;font-size:12px}
 #touchPad [data-key=j]{background:#175163ed}
 #touchPad button.held{background:#ffd790;color:#132e43}
 #skills{right:calc(var(--r) + 2 * var(--key) + 18px);grid-template-columns:repeat(3,var(--key));background:#102a40c9;padding:7px;border-radius:18px}

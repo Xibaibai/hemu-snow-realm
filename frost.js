@@ -16,22 +16,50 @@ function chime(k){
  amp.gain.setValueAtTime(.0001,n);amp.gain.linearRampToValueAtTime(k==='heavy'?.46:.22,n+.012);amp.gain.exponentialRampToValueAtTime(.0001,n+t)
  src.connect(eq).connect(amp).connect(c.destination);src.start()
 }
-function contactFX(a,hard){
- let g=battle;g.freeze=max(g.freeze,hard?.097:.048);g.shake=max(g.shake,hard?.24:.085)
- chime(hard?'heavy':'hit')
- let o=effect(a.x,a.z,.19,(u,dt,o)=>{o.children[0].material.opacity=1-u;o.children[0].scale.setScalar((hard?5:3)*(1-u))})
- glow(o,0,1,0,3,a===p?0xff5127:0xffdc82)
+let shakeLevel=1
+function initShake(){
+ const input=$('shake55')
+ shakeLevel=matchMedia('(prefers-reduced-motion: reduce)').matches?0:isTouch?.5:1
+ try{const v=localStorage.getItem('hemu.shake');if(['0','0.5','1'].includes(v))shakeLevel=Number(v)}catch{}
+ input.value=String(shakeLevel)
+ input.onchange=()=>{shakeLevel=Number(input.value);try{localStorage.setItem('hemu.shake',input.value)}catch{}}
 }
 function combatCamera(dt){
- let g=battle;g.shake*=Math.exp(-15*dt)
- cam.position.x+=g.shake*sin(now*148);cam.position.z+=g.shake*cos(now*106)
+ if(battle){
+  battle.shake*=Math.exp(-15*dt)
+  cam.position.x+=shakeLevel*battle.shake*sin(now*148)
+  cam.position.z+=shakeLevel*battle.shake*cos(now*106)
+ }
+ if(!shakeLevel||kick.age>.35)return
+ const t=kick.age,a=shakeLevel*kick.strength*Math.exp(-12*t)
+ const push=a*cos(47*t),side=a*.6*sin(73*t)
+ cam.position.x+=kick.x*push+kick.z*side
+ cam.position.z+=kick.z*push-kick.x*side
+ cam.position.y+=a*cos(63*t)
 }
 function bladeArc(combo){
- let o=effect(p.x,p.z,.2,(u,dt,o)=>{o.children[0].material.opacity=1-u;o.rotation.y+=dt*3})
- let geo=new T.RingGeometry(1.24,2.25,36,1,-1.09,2.4)
- let m=mesh(o,geo,new T.MeshBasicMaterial({map:null,color:combo===2?0xffb446:0x8bffff,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,1.25,0)
- m.userData.dispose=true;m.castShadow=false;m.rotation.x=A;m.rotation.y=[.09,.8,1.44][combo];o.rotation.y=p.face-A
- if(combo===2)burst(p.x+sin(p.face)*2,p.z+cos(p.face)*2,0xffb052,3)
+ const heavy=p.action.heavy,vertical=combo===2,sign=combo===1?-1:1
+ const o=effect(p.x,p.z,heavy?.245:.17,(u,dt,o)=>{
+  o.children[0].material.opacity=(1-u)**2
+  o.scale.setScalar(1+.18*u)
+ })
+ // Taper both ends of the slash. A thin bright cutting edge fades inward.
+ const geo=new T.BufferGeometry(),positions=[],colors=[],indices=[]
+ for(let i=0;i<=32;i++){
+  const t=i/32,a=(t-.54)*(vertical?1.74:2.56),f=sin(PI*t)
+  for(let j=0;j<3;j++){
+   const r=(heavy?2.65:2.27)-[.48,.068,0][j]*f
+   positions.push(vertical?.21+sin(a)*.41:sign*sin(a)*r,vertical?-sin(a)*r:sin(a)*sign*.51,cos(a)*r)
+   const c=[0,.94,.23][j]*f
+   colors.push(vertical?c:c*.35,vertical?c*.62:c*.95,vertical?c*.18:c)
+   const k=i*3+j
+   if(i&&j)indices.push(k-4,k-3,k,k-4,k,k-1)
+  }
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices)
+ const m=mesh(o,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,1.22,0)
+ m.userData.dispose=true;m.castShadow=false;o.rotation.y=p.face
 }
 function addIce(x,z,solid){
  let o=group(scene,x,0,z)

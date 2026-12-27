@@ -1,5 +1,5 @@
 export const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
-export function initTouch({canvas,keys,press,rotate,pinch,aim}){
+export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
  const el=id=>document.getElementById(id)
  document.body.classList.add('mobile')
  const pad=document.createElement('div')
@@ -39,6 +39,7 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim}){
  stick.onpointermove=move
  stick.onlostpointercapture=()=>stopStick()
  function reset(){
+  cancelCharge()
   stopStick()
   for(const k of held.values())keys.delete(k)
   held.clear();views.clear();skills.hidden=true
@@ -52,9 +53,10 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim}){
    if(key==='menu'){skills.hidden=!skills.hidden;return}
    b.setPointerCapture(e.pointerId)
    held.set(e.pointerId,key);b.classList.add('held')
-   if('jrftuio'.includes(key))aim()
+   if('jlrftuio'.includes(key))aim()
    press(key)
   }
+  b.onpointercancel=()=>{if(key==='l')cancelCharge()}
   b.onlostpointercapture=e=>{
    held.delete(e.pointerId);keys.delete(key);b.classList.remove('held')
    if(parent===skills)skills.hidden=true
@@ -68,9 +70,9 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim}){
   mode=next;actions.replaceChildren();skills.replaceChildren()
   const fight=next==='fight',ski=next==='ski'||next==='wild'
   stick.hidden=['ride','lift','pause','end'].includes(next)
-  let primary=[['menu','技能'],['e','互动'],['j','剑击']]
+  let primary=[['menu','技能'],['e','互动'],['l','重击'],['j','剑击']]
   let extra=[...abilities,['p','足迹'],['q','换线']]
-  if(fight){primary=[['menu','技能'],[' ','翻滚'],['j','剑击'],['escape','暂停']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
+  if(fight){primary=[['menu','技能'],[' ','翻滚'],['l','重击'],['j','剑击'],['escape','暂停']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
   if(next==='end')primary=[['y','再战'],['e','离开']]
   if(next==='pause')primary=[['y','重试'],['escape','继续']]
   if(ski)primary=next==='wild'?[['r','冰台'],['u','风翼'],['f','融雪'],[' ','跳跃']]:[[' ','跳跃']]

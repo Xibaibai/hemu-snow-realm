@@ -205,15 +205,15 @@ export function hero(scene){
     const strike=m&&!dash?ease((contact-.47)*1.92)*(1-ease((m.age-m.hit-.042)/(m.duration-m.hit-.042))):0
     const swoop=dash?sin(PI*sat(u)):0
     const flinch=sat(p.flash/.13),fin=melee&&m.combo===2,sign=melee&&m.combo===1?-1:1
-    const pose=sample(m,dt,moving,turn),mix=pose.weight
+    const pose=sample(m,dt,moving,turn,p.flash),mix=pose.weight
     const twist=pose[3]
     const rollCurl=p.roll?sin(PI*p.roll/.39):0
     const centerY=pose[0]-.19*rollCurl+.073*run*(pulse+.66)+breath*.014-.16*swoop-stop*.14-.31*sit-.065*push
     root.position.set(p.x,g.height(p)+p.air,p.z)
     root.rotation.y=yaw;if(p.roll){let u=1-p.roll/.39;root.rotation.x=PI*2*ease(u);root.rotation.z=.36*sin(PI*u);root.position.y+=.91*(1-cos(root.rotation.x))}else if(p.down){root.rotation.x=-1.37*sat(p.down*5);root.position.y+=.28*sat(p.down*5)}
     root.scale.setScalar(.95)
-    body.position.set(.035*run*motion,centerY,.082*run+pose[1])
-    body.rotation.set(pose[2]+.226*run+.62*swoop-.35*flinch+(wade?.17:0),twist-.165*motion*run,.072*motion*run-.255*turn-.23*swoop+pose[4],'YXZ')
+    body.position.set(.035*run*motion+pose[19],centerY,.082*run+pose[1])
+    body.rotation.set(pose[2]+.226*run+.62*swoop-.11*flinch+(wade?.17:0),twist-.165*motion*run,.072*motion*run-.255*turn-.23*swoop+pose[4],'YXZ')
     head.rotation.set(-.217+.038*breath-.184*run-.58*pose[2]-.28*swoop,-twist*.65+.088*sin(t*1.6)*(1-run)+turn*.29,.04*sin(t*2.21)+.14*turn+.09*flinch)
     if(p.fallen){
       body.rotation.x+=-.62*sit-.33*flail+.68*push
@@ -234,6 +234,10 @@ export function hero(scene){
         const fwd=-q*.423*run+s*.123*rollCurl,side=sin(velYaw-yaw)*fwd
         const pitch=run*(.38*Math.max(0,q)-.94*lift)
         const foot=boot[i].set(lateral+side,.104+lift*run*.284+Math.max(0,s*.109)*swoop,cos(velYaw-yaw)*fwd+s*(strike*.265-prep*.145)*sign+s*swoop*.39)
+        if(pose.plant){
+          const j=13+3*i
+          foot.lerp(vec(pose[j],pose[j+1],pose[j+2]),pose.plant*(1-.35*run))
+        }
         foot.z+=sit*(.47+s*.04)-push*.07
         foot.y+=flail*(.16+s*.06)+lift*run*(footing?.depth||0)*.14
         let slope=0
@@ -245,7 +249,7 @@ export function hero(scene){
         }
         legs[i].paw.position.copy(foot)
         legs[i].paw.rotation.set(pitch+slope-.71*sit,s*.154+twist*.35,0)
-        joint(legs[i].bones,vec(s*.165,centerY+.046,body.position.z),foot,vec(s*.41,0,1),.292)
+        joint(legs[i].bones,vec(s*.165+pose[19],centerY+.046,body.position.z),foot,vec(s*.41,0,1),.292)
         const origin=vec(s*.308,.419,.034).applyQuaternion(body.quaternion).add(body.position)
         const hand=arms[i].hand.position
         hand.set((.46-.22*rollCurl+(wade?.09:0))*s,.718+run*.112+.028*breath,.256+.296*run*q+.22*rollCurl)
@@ -263,13 +267,13 @@ export function hero(scene){
     az+=(1.48-az)*sit
     el+=.29*flail
     blade.pivot.quaternion.setFromUnitVectors(yaxis,vec(sin(az)*cos(el),sin(el),cos(az)*cos(el)))
-    blade.gleam.material.opacity=.52+strike*.91+.17*sin(t*5.1)
+    blade.gleam.material.opacity=.52+(m?.charging?m.charge*.7:0)+strike*.91+.17*sin(t*5.1)
     for(let i=0;i<11;i++){
         const flow=sin(t*7.6-i*.6+phase*.085)
         tail[i].rotation.set(i?.072+.058*sin(t*4-i*.54):-.16+.168*sin(t*2),i?.075*sin(t*4-i*.43):.728+.228*sin(t*3)+turn*.4-pose.lag*.68,0)
         scarf[i].rotation.set(i?.076*flow:.106-.515*(1-run)+.11*flow-.16*strike,i?.054*cos(t*5.86-i*.72):-.72-turn*.51+pose.lag*.93,.118*flow)
     }
-    trace(blade,t,melee&&m.age>m.hit-.075&&m.age<m.hit+.109,fin)
+    trace(blade,t,melee&&!m.charging&&m.age>m.hit-.075&&m.age<m.hit+.109,fin)
     shadow.position.set(p.x,g.height(p)+.025,p.z);shadow.material.opacity=.71-.21*swoop
     shadow.scale.set(1.87,1,1.39);shadow.renderOrder=-15
     return {phase,run,foot:legs[cos(phase)>0?0:1].paw}

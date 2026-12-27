@@ -36,7 +36,7 @@ try{
  }
 }catch{saveWarning='存档读取失败，已使用默认进度';try{badSave=localStorage.getItem(saveKey)}catch{}}
 progress.warm=0
-function save(){try{
+function save(){if(practice)return;try{
  if(badSave!==null){localStorage.setItem(saveKey+'.recovery',badSave);badSave=null}
  localStorage.setItem(saveKey,JSON.stringify(progress))
  }catch{if(typeof toast==='function')toast('存档保存失败，请检查浏览器存储权限')}
@@ -156,6 +156,7 @@ function interact(){
 function rent(){if(!progress.rent){if(progress.money<5)return toast('雪币不足 · 到访新店可获得雪币');progress.money-=5;progress.rent=true;save();toast('单板已租好，去滑雪场站旁的缆站')};nav=sites[7]}
 const inn=[INX,INZ,'松烟客栈'],dispatch=centerShop(1,8,'委托板');const destinations=[...sites,...stops,[0,-59,'霜角领地'],centerShop(-4.5,8,'家'),[65,6,'吉克普林'],inn,dispatch]
 function toggle(){
+ cancelCharge()
  let el=$('chart');el.hidden=!el.hidden;keys.clear();drag=null
  if(el.hidden)return
  openAtlas()

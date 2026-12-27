@@ -26,7 +26,7 @@ function skipWeather(target,nextDay=false){
 function advance(){skipWeather(seasons.find(x=>x>climate.hour+.08)??8)}
 const environmentKey='hemu.nature.1'
 function saveEnvironment(){
- if(!simReady)return
+ if(!simReady||practice)return
  try{localStorage.setItem(environmentKey,JSON.stringify({state:nature.save(),river:naturalIce.save(),hour:climate.hour,mode:climate.mode}))}
  catch{if(!saveWarning){saveWarning='环境痕迹无法保存';toast(saveWarning)}}
 }

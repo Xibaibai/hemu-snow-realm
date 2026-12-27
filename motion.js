@@ -1,3 +1,4 @@
+import baked from './combat-art/poses.json'
 import * as T from 'three'
 // Authored poses: hips (height, forward), spine pitch/yaw/bank,
 // sword hand and supporting hand in character space, blade azimuth/elevation.
@@ -10,19 +11,18 @@ function clip(name,anticipate,hit,follow){
  const animation=new T.AnimationClip(name,1,tracks)
  return animation.tracks.map(t=>t.createInterpolant())
 }
-const cuts=[
- clip('cut',
- [.45,-.09,-.12,-.86,.18,.68,1.17,-.08,-.32,.83,.48,2.2,.63],
- [.46,.18,.36,.46,-.22,.11,.91,.83,-.66,.77,-.17,-.26,.02],
- [.44,.19,.41,.97,-.16,-.41,.64,.56,-.63,.72,-.23,-1.73,-.26]),
- clip('return',
- [.4,-.04,.25,.84,-.24,-.32,.48,.46,-.65,.74,-.16,-1.92,-.54],
- [.53,.15,.12,-.32,.19,.34,1,.79,-.36,.84,.35,.22,.39],
- [.59,.08,-.13,-.98,.26,.74,1.38,.14,-.23,.98,.53,1.96,1.03]),
- clip('breaker',
- [.48,-.14,-.42,-.45,.09,.41,1.47,-.26,-.11,1.36,.07,1.09,2.18],
- [.36,.22,.71,.16,-.19,.18,.58,.91,-.65,.76,-.11,.03,-.29],
- [.34,.17,.78,.34,-.08,.01,.39,.84,-.57,.69,-.23,-.28,-.58])]
+// Blender's contact is frame 18. Time-warp each side independently, including
+// early release and the transition from a held guard into the downswing.
+function sampleRig(m,hurt,pose){
+ const frames=hurt?baked.hurt:m.heavy?baked.heavy:[baked.cut,baked.reverse,baked.breaker][m.combo||0]
+ const start=m?.heavy?13*m.charge:0
+ const frame=hurt?6+36*(1-hurt/.34):m.charging?start:m.age<m.hit?
+  start+(18-start)*m.age/m.hit:18+24*(m.age-m.hit)/(m.duration-m.hit)
+ const t=Math.max(0,Math.min(42,frame)),i=Math.floor(t),a=frames[i],b=frames[Math.min(42,i+1)]
+ for(let j=0;j<20;j++)pose[j]=(a[j]+(b[j]-a[j])*(t-i))*.001
+ pose.weight=Math.min(1,t/3,(42-t)/6)
+ pose.plant=pose.weight
+}
 const nova=clip('ice',
  [.58,-.08,-.36,-.47,.14,.55,1.48,.03,-.17,1.26,.36,1.32,1.39],
  [.31,.16,.65,.21,-.18,.49,.35,.67,-.69,.56,.08,.35,-.23],
@@ -51,14 +51,17 @@ const gestures={
 }
 export function motionLayer(){
  let current,from=rest,elapsed=1,vel=0,lastSpeed=0
- const pose=rest.slice();pose.lag=0
- return (action,dt,speed,turn)=>{
+ const pose=rest.slice();pose.lag=0;let hurt=0
+ return (action,dt,speed,turn,flash)=>{
+  if(flash>=.129)hurt=.34
+  else hurt=Math.max(0,hurt-dt)
+  if(action)hurt=0
   if(action!==current){current=action;from=pose.slice();elapsed=0}
   elapsed+=dt
-  const m=action,tracks=m?.k==='j'?cuts[m.combo||0]:m?.k==='r'?nova:m&&m.k!==' '?(gestures[m.k]||bolt):null
+  const m=action,rig=m?.k==='j'||hurt>0,tracks=rig?null:m?.k==='r'?nova:m&&m.k!==' '?(gestures[m.k]||bolt):null
   const t=tracks?Math.min(1,m.age<m.hit?.5*m.age/m.hit:.5+.5*(m.age-m.hit)/(m.duration-m.hit)):0
   const blend=Math.min(1,elapsed/(tracks?.065:.115))
-  for(let i=0;i<pose.length;i++){
+  for(let i=0;i<13;i++){
    const value=tracks?tracks[i].evaluate(t)[0]:rest[i]
    pose[i]=from[i]+(value-from[i])*blend*blend*(3-2*blend)
   }
@@ -71,6 +74,8 @@ export function motionLayer(){
    vel+=((target-pose.lag)*141-vel*14)*h;pose.lag+=vel*h;left-=h
   }
   pose.weight=tracks?Math.min(1,8*t,5*(1-t)):Math.max(0,1-blend)
+  pose.plant=0;pose[19]=0
+  if(rig)sampleRig(m,hurt,pose)
   return pose
  }
 }
