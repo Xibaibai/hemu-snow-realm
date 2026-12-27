@@ -3,6 +3,46 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {detailMaterial} from './atmosphere.js'
 
+// Sample the authored snow lane without importing the demo valley's hills or river.
+let laneRows
+function readLane(position){
+ const rows=new Map()
+ for(let i=0;i<position.count;i++){
+  const z=position.getZ(i),x=position.getX(i)
+  if(Math.abs(z)>33||Math.abs(x)>8)continue
+  if(!rows.has(z))rows.set(z,new Map())
+  rows.get(z).set(x,position.getY(i))
+ }
+ laneRows=[...rows].sort(([a],[b])=>a-b).map(([z,row])=>[z,[...row].sort(([a],[b])=>a-b)])
+}
+function interpolate(rows,t,value){
+ let i=1
+ while(i<rows.length-1&&rows[i][0]<t)i++
+ const [a,u]=rows[i-1],[b,v]=rows[i]
+ return T.MathUtils.lerp(value(u),value(v),T.MathUtils.clamp((t-a)/(b-a),0,1))
+}
+export function laneHeight(x,z){
+ return interpolate(laneRows,z,row=>interpolate(row,x,h=>h))
+}
+// Extract the shop's snow canopy, braces and fascia for the open market.
+export function marketRoof(){
+ const source=winterArt.get('shop')[0],g=source.index?source.toNonIndexed():source
+ const pos=g.attributes.position,keep=[]
+ for(let i=0;i<pos.count;i+=3){
+  const corners=[i,i+1,i+2]
+  const front=corners.every(j=>pos.getZ(j)>4.62&&pos.getY(j)>.39)||
+   (corners.every(j=>pos.getZ(j)>3.54&&pos.getY(j)>3.2&&pos.getY(j)<3.71)&&
+    corners.some(j=>pos.getZ(j)>5.6))
+  if(front)keep.push(i,i+1,i+2)
+ }
+ const roof=g.clone()
+ roof.setIndex(keep)
+ roof.translate(0,0,-4.67)
+ const mesh=new T.Mesh(roof,material)
+ mesh.scale.set(.56,.81,.72)
+ mesh.castShadow=mesh.receiveShadow=true
+ return mesh
+}
 export const winterArt=new Map()
 const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
 detailMaterial(material)
@@ -20,7 +60,8 @@ export async function loadWinterAssets(buffers){
   gltf.scene.updateMatrixWorld(true)
   for(const node of gltf.scene.children){
    const name=node.name.replace(/_L\d$/,'')
-   if(['valley','stream'].includes(name))continue
+   if(name==='valley'&&level===0)node.traverse(o=>{if(o.isMesh)readLane(o.geometry.clone().applyMatrix4(o.matrixWorld).attributes.position)})
+   if(name==='valley'||name==='stream')continue
    const parts=[]
    node.traverse(o=>{
     if(!o.isMesh)return

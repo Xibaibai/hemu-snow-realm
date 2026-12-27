@@ -42,14 +42,12 @@ function villageLife(){
  }}
  for(let [x,z] of snowEdges) add(x,z,1.8,1.4,1.05+rand()*.76)
  for(let x=-15;x<=15;x+=.92)if(abs(x%10)>1.7)for(let s of [-1,1])add(INX+x,INZ+s*3.6,1.55,1.1,1.4+rand()*.43)
- let driftGeo=new T.SphereGeometry(1,12,8),v=driftGeo.attributes.position
- for(let i=0;i<v.count;i++){
- let x=v.getX(i),z=v.getZ(i),y=v.getY(i)
- v.setXYZ(i,x+.095*y,y*(1+.059*sin(x*7+z*3))*(1+.34*(1-y*y)),z-.085*y)
- }
- driftGeo.computeVertexNormals()
- snowPiles=new T.InstancedMesh(driftGeo,new T.MeshStandardMaterial({color:0xe2efff}),banks.length)
- snowPiles.receiveShadow=true;snowPiles.castShadow=true;snowPiles.frustumCulled=false;scene.add(snowPiles)
+ // Preserve the bank simulation and give each bank a stable instance slot.
+ snowPiles=[0,1,2].map(k=>{
+  let mesh=winterMesh('drift'+(k+1),1,Math.ceil((banks.length-k)/3))
+  scene.add(mesh)
+  return mesh
+ })
  updateBanks(0)
  // Each loop follows an open pedestrian lane. Villagers shelter under the eaves.
  for(let [id,name,points] of [
@@ -75,9 +73,9 @@ function updateBanks(dt){
  for(let [i,b] of banks.entries()){
  b.melt=max(0,b.melt-dt*(.012+climate.snow*.04))
  let f=(.26+.74*depth)*(1-.91*b.melt)
- bankDummy.position.set(b.x,b.y,b.z);bankDummy.scale.set(b.r*(.7+.3*f),b.h*f,b.d*(.7+.3*f));bankDummy.updateMatrix();snowPiles.setMatrixAt(i,bankDummy.matrix)
+ bankDummy.position.set(b.x,b.y,b.z);bankDummy.scale.set(b.r/[2,1.64,2.65][i%3]*(.7+.3*f),b.h*f*1.55,b.d*(.7+.3*f));bankDummy.updateMatrix();snowPiles[i%3].setMatrixAt(Math.floor(i/3),bankDummy.matrix)
  }
- snowPiles.instanceMatrix.needsUpdate=true
+ for(let mesh of snowPiles){mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null}
  for(let cap of caps)cap.position.y=-.37+.79*depth
 }
 function powderSpeed(){
@@ -93,7 +91,7 @@ function lifeTick(dt){
  if(climate.hour<lastHour-1)nextMorning()
  lastHour=climate.hour
  if((bankClock+=dt)>.17){updateBanks(bankClock);bankClock=0}
- snowPiles.visible=p.x<125
+ for(let mesh of snowPiles)mesh.visible=p.x<125
 }
 const errands=[
  ['给新村送奶茶',sites[0],'领取保温壶',inn,12],

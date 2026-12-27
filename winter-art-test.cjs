@@ -12,10 +12,15 @@ const {chromium}=require('playwright-core'),{pathToFileURL}=require('url'),path=
    const {winterArt,grove,draw,scene}=probe
    draw(.016)
    let instances=0
+   const used=new Set()
+   scene.traverse(o=>{
+    if(!o.isMesh)return
+    for(const [name,levels] of winterArt)if(levels.includes(o.geometry)&&(!o.isInstancedMesh||o.count>0))used.add(name)
+   })
    scene.traverse(o=>{if(o.isInstancedMesh&&o.geometry.attributes.winterGlow)instances+=o.count})
-   return {names:winterArt.size,levels:[...winterArt.values()].every(a=>a.length===3&&a.every(g=>g.attributes.position.count>0)),trees:grove.length,instances}
+   return {missing:[...winterArt.keys()].filter(n=>!used.has(n)),names:winterArt.size,levels:[...winterArt.values()].every(a=>a.length===3&&a.every(g=>g.attributes.position.count>0)),trees:grove.length,instances}
   })
-  assert.equal(result.names,35);assert(result.levels&&result.trees>500&&result.instances>1000)
+  assert.deepEqual(result.missing,[]);assert.equal(result.names,35);assert(result.levels&&result.trees>500&&result.instances>1000)
   if(process.env.ART_SCREENSHOT)await page.screenshot({path:process.env.ART_SCREENSHOT})
   assert.deepEqual(errors,[])
   console.log('Winter art integration passed',result)

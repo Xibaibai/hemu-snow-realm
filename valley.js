@@ -73,17 +73,35 @@ function forest(){
  }
 }
 
+function woodlandDebris(){
+ const random=rng(353)
+ for(let [cx,cz] of [[-1470,-252],[-1340,111],[-930,-784],[-1024,-591]]){
+  for(let j=0;j<50;j++){
+   let x=cx+(random()-.5)*92,z=cz+(random()-.5)*92,a=random()*PI*2
+   let fallen=j%3===0,scale=.65+.3*random(),r=fallen?2.73*scale:.24
+   let dx=fallen?r*cos(a):0,dz=fallen?-r*sin(a):0
+   if(!inWorld(x,z)||!clearSite(x,z,r+.6)||riverAt(x,z)<13||nearBridge(x,z))continue
+   if(walls.some(o=>hypot(o.x-x,o.z-z)<hypot(o.w,o.d)+r+.6))continue
+   if([...stops,...totems,...sites].some(([u,v])=>hypot(x-u,z-v)<r+4))continue
+   if(abs(height(x+dx,z+dz)-height(x-dx,z-dz))>.18)continue
+   scatterWinter(fallen?'fallen':'snag',x-dx,height(x,z)-.04,z-dz,a,scale)
+   walls.push({x,z,w:r,d:fallen?.32:.24,angle:a})
+  }
+ }
+}
 function setupTown(){
- terrain();forest();alpine()
+ terrain();forest();woodlandDebris();alpine()
  for(let [i,[x,z,n]] of sites.entries()){
  if(i>2)break
- let o=group(scene,x,0,z);marker(o,n,0,3.35,0,2.88,['#8b3721','#145277','#486034'][i])
- for(let j=-3;j<=3;j++)box(o,j%2?snow:[0xc74b25,0x216590,0x417b54][i],j*.45,2.63,0,.45,.12,1.42).rotation.x=.22
- for(let s of [-1,1])cyl(o,wood,s*1.49,1.26,0,.06,2.52)
+ let o=group(scene,x,0,z);marker(o,n,0,3.34,.98,2.45,['#8b3721','#145277','#486034'][i])
+ for(let side of [-1,1]){
+  box(o,oak,side*1.39,1.32,.22,.14,2.64,.14)
+  beam(o,wood,V(side*1.39,2.05,.22),V(side*.9,2.6,.22),.1,.1)
+ }
  box(o,wood,0,.53,0,2.88,.97,.64)
  for(let j=-2;j<=2;j++){if(i===1)box(o,j%2?0xbfe7fe:0xe04822,j*.48,1.21,.47,.23,2.19,.09).rotation.z=.12
  else cyl(o,i?0xe79b2c:0xf6cc9b,j*.49,1.2,.05,.17,.37)}
- bake(o);walls.push({x,z,w:1.62,d:.55,angle:0})
+ bake(o);o.add(marketRoof());walls.push({x,z,w:1.62,d:.55,angle:0})
  }
  buildTransit()
  buildSlope();buildWild()

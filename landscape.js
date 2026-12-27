@@ -74,7 +74,7 @@ function buildLand(){
  scatterWinter('rock'+(1+Math.floor(random()*4)),b,-.33,z,a,r*.94,h*1.35,w*1.12)
  if(random()<.26&&!nearBridge(x+s*5.5,z))scatterWinter('ice'+(1+Math.floor(random()*3)),x+s*5.5,-.47,z,0,.57,.72,.68)
  }}
- let gravel=new Form
+ let gravel=new Form,verges=[]
  for(let {path,major,name}of atlas42.roads){
  if(name?.endsWith('桥'))continue
  for(let j=1;j<path.length;j++){
@@ -95,6 +95,7 @@ function buildLand(){
   // Snow remains along the edges of the packed village tracks.
   for(let s of [-1,1]){
    let offset=s*(w*.46+.12*sin(x*.8+z*.6))
+   if(major&&hypot(x-OX,z-OZ)>29)verges.push([x,z,s,angle,L/count])
    gravel.box(x+offset*cos(angle),y+.018,z-offset*sin(angle),.22+.12*cos(z*.4),.035,L/count+.21,0xd3dfed,angle)
   }
  }
@@ -132,10 +133,19 @@ function buildLand(){
  for(let s of [-1,1])deck.box(-1460,29.7,-451+s*3.45,8,.14,.13,0x5f3629)
  deck.mesh(scene)
  buildHouses();buildCourtyards()
+ // Fit snowbanks to the real road network and leave junctions clear.
+ for(let [x,z,side,a,length] of verges){
+  let X=x+side*3.46*cos(a),Z=z-side*3.46*sin(a)
+  if(!clearSite(X,Z,.2)||nearBridge(X,Z)||riverAt(X,Z)<9)continue
+  if(stops.some(([u,v])=>hypot(X-u,Z-v)<5))continue
+  let k=Math.floor(abs(x+z)*7)%3
+  let crest=laneHeight(side*3.08,24*sin(z*.039+x*.022))
+  scatterWinter('drift'+(k+1),X,height(X,Z)-.04,Z,a+PI/2,(length+.9)/[4,3.28,5.3][k],limit(crest*1.25,.32,.9),1.18)
+ }
 }
-const fenceMeshes42=[]
+
 function buildCourtyards(){
- const bins=new Map,barriers=[],posts=new Set,random=rng(521)
+ const barriers=[],random=rng(521)
  for(let [id,m] of buildings42.entries()){
   if(m.info||m.kind>=4||id%3!==0||m.w<2.7)continue
   let c=cos(m.angle),s=sin(m.angle),w=m.w+1.7,d=m.d+2.1
@@ -159,74 +169,13 @@ function buildCourtyards(){
      if(!clear)break
     }
     if(!clear)continue
-    let y=height(x,z),Y=height(X,Z),wood= random()<.5?0x77513a:0x896247
+    let y=height(x,z),Y=height(X,Z)
     scatterWinter('fence'+(1+Math.floor(random()*3)),mx,(y+Y)/2,mz,angle+PI/2,L/3.12,1,1)
     barriers.push({x:mx,z:mz,w:.075,d:L/2+.04,angle})
    }
   }
  }
  walls.push(...barriers)
- for(let f of bins.values()){
-  let o=f.mesh(scene);o.geometry.computeBoundingSphere();fenceMeshes42.push(o)
- }
-}
-function villageTemplate(kind){
- let f=new Form,shade=[0x864728,0x6f412c,0x9b5837,0x914c32][kind%4],roof=[0x274457,0x4b433d,0x30535a,0x6a3841][kind%4]
- const oldSlope=kind===0?.55:.65,oldAngle=Math.atan(oldSlope)
- f.box(0,.42,0,6.35,.84,7.1,0x5a5660).box(0,2.4,0,6,3.44,6.9,shade)
- if(kind<2)logWalls(f,6,6.9,.88,4.12,kind)
- else for(let i=0;i<9;i++)f.box(0,.95+i*.394,0,6.12,.33,7.08,i%2?shade:0x82503a)
- for(let s of [-1,1]){
- if(kind<2){
-  f.box(s*1.74,4.25+1.26*oldSlope,0,3.56/Math.cos(oldAngle),.28,8.13,roof,[0,0,-s*oldAngle])
-  f.box(s*1.8,4.59+1.20*oldSlope,0,3.62/Math.cos(oldAngle),.48,8.19,0xeaf5ff,[0,0,-s*oldAngle])
- }else{
-  f.box(s*1.74,5.38,0,4.45,.28,8.13,roof,[0,0,-s*.658])
-  f.box(s*1.8,5.72,0,4.62,.48,8.19,0xeaf5ff,[0,0,-s*.658])
- }
- for(let j=0;j<8;j++)f.box(0,4.25+j*(kind<2?oldSlope*.38:.31),0,6-j*.76,.34,6.92,shade)
- for(let k of [-1,1]){
- f.box(k*2.85,2.27,s*3.5,.31,4.2,.28,0x583327)
- f.box(k*1.95,2.43,s*3.64,1.48,1.7,.18,0x493432).box(k*1.95,2.43,s*3.76,1.19,1.36,.08,kind<2?0x9d997f:0xffbb56)
- f.box(k*1.95,2.43,s*3.84,.08,1.36,.08,0x654335).box(k*1.95,2.43,s*3.84,1.2,.09,.08,0x654335)
- f.box(k*1.95,1.61,s*3.82,1.69,.14,.36,snow)
- f.box(s*3.1,2.38,k*1.65,.16,1.49,1.41,0x482e26).box(s*3.22,2.4,k*1.65,.09,1.23,1.15,kind<2?0x9d997f:0xffba58)
- f.box(s*3.3,2.4,k*1.65,.07,1.21,.09,0x774630)
- }
- f.box(0,1.57,3.64*s,1.53,2.79,.17,0x452e25).box(0,1.57,3.78*s,1.21,2.57,.12,0x764332)
- f.box(0,.24,3.94*s,1.92,.35,.72,0x926141)
- f.box(0,kind<2?4.72:4.87,3.5*s,1.01,.88,.14,kind<2?0x9d997f:0xffbe58)
- }
- const chimneyOffset=kind<2?3*(oldSlope-.77):0
- f.box(1.5,6.21+chimneyOffset,-1.27,.73,2.43,.76,0x63565a).box(1.5,7.43+chimneyOffset,-1.27,.93,.29,.92,snow)
- if(kind===2||kind===3){
- // North-side courtyards: carved eaves, a coloured lintel and short wood fences.
- for(let s of [-1,1])for(let d of [-1,1]){
- f.box(d*1.1,3.36,s*3.9,.14,.47,.48,0x4d3426)
- f.box(d*1.92,3.55,s*3.87,2.2,.2,.47,kind===2?0x126b76:0x8f3031)
- f.box(d*2.86,.71,s*4.16,.14,1.37,.15,0x664634)
- for(let h of [.44,.95])f.box(d*2.18,h,s*4.16,1.35,.1,.15,0x935b33)
- f.box(d*2.18,1.04,s*4.16,1.4,.115,.16,snow)
- }}
- if(kind>=4){
- // A taller lodge silhouette with galleries outside the tourist centre.
- const rise=kind===4?2.7:5.4
- for(let i=1;i<f.pos.length;i+=3)if(f.pos[i]>3.86)f.pos[i]+=rise
- for(let j=0;j<rise-.1;j+=2.7){
- f.box(0,5.16+j,0,6.05,2.75,7,0x7c4732)
- for(let s of [-1,1]){
- f.box(0,3.99+j,4.08*s,6.61,.19,1.52,0x3b3330)
- f.box(0,4.86+j,4.66*s,6.61,.12,.13,0xf2eded)
- for(let k=-3;k<=3;k++)f.box(k,4.43+j,4.66*s,.103,.92,.12,0x4e322c)
- for(let k of [-2,0,2]){
- f.box(k,5.37+j,s*3.55,1.61,1.83,.28,0x392c2a)
- f.box(k,5.37+j,s*3.71,1.36,1.58,.07,0xffbd67)
- f.box(k,5.37+j,s*3.79,.07,1.61,.07,0x4e322c)
- f.box(3.1*s,5.37+j,k,.14,1.43,1.32,0xffba63)
- }
- }}
- }
- return f.mesh(null)
 }
 function buildHouses(){
  const bins=new Map
@@ -250,15 +199,19 @@ function buildHouses(){
   m.info=info;m.outline=X.map((q,i)=>[q-u,Z[i]-v]);m.kind=0;m.h=info.type==='ger'?.33:.85
  }
  walls.push(m);buildings42.push(m)
- if(!info&&x< -620&&z> -1000&&id%3===0){
-  for(let side of [-1,1]){
-   let X=x+side*(m.w+.2)*c,Z=z-side*(m.w+.2)*s
-   scatterWinter('drift'+(1+id%3),X,height(X,Z)-.1,Z,angle+PI/2,.68,.62,.72)
+ // Keep entrances free. Follow actual wall segments on irregular landmarks.
+ if(info){
+  for(let j=0;j<a.length;j++){
+   let [px,pz]=a[j],[qx,qz]=a[(j+1)%a.length],L=hypot(qx-px,qz-pz)
+   if(L<1.5)continue
+   let X=.8*px+.2*qx,Z=.8*pz+.2*qz
+   if(!clearSite(X,Z,.4))continue
+   scatterWinter('drift'+(1+j%3),X,height(X,Z)-.06,Z,atan2(pz-qz,qx-px),min(.72,L*.16),.58,.95)
   }
  }
  if(!bins.has(key))bins.set(key,[])
  bins.get(key).push(m)
- if(!info&&id%2===0)for(let j of [-1,1])snowEdges.push([x+j*(m.w+.12)*c,z-j*(m.w+.12)*s])
+ if(!info)for(let j of [-1,1])snowEdges.push([x+j*(m.w+.12)*c,z-j*(m.w+.12)*s])
  }
  for(let items of bins.values()){
  let b0=items[0],name=b0.kind>=4?'inn':b0.kind>=2?(b0.kind===2?'inn':'shop'):'cabin'
@@ -289,7 +242,6 @@ function tickAtlas(dt){
  for(let o of districtMeshes){if(!o.boundingSphere)o.computeBoundingSphere();let d=o.boundingSphere.center.distanceTo(focus);o.visible=d<o.boundingSphere.radius+185;o.castShadow=d<o.boundingSphere.radius+38
   if(o.userData.winterName)setWinterLevel(o,o.userData.winterName,d<36?0:d<90?1:2)
  }
- for(let o of fenceMeshes42){let b=o.geometry.boundingSphere,d=b.center.distanceTo(focus);o.visible=d<b.radius+155;o.castShadow=d<b.radius+30}
  let a=sin(angle),b=cos(angle)
  // Occlusion can only affect nearby buildings. Reuse the collision grid.
  for(let m of nearbyBuildings42(p.x,p.z,zoom+20)){

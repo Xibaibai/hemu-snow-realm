@@ -1,6 +1,6 @@
 import atlas42 from './hemumap.json'
 import {landmarkModel} from './landmarks.js'
-import {loadWinterAssets as loadWinterArt,winterArt,winterMesh,winterObject,setWinterLevel,scatterWinter,finishWinter,tickWinter} from './winter-assets.js'
+import {loadWinterAssets as loadWinterArt,laneHeight,marketRoof,winterArt,winterMesh,winterObject,setWinterLevel,scatterWinter,finishWinter,tickWinter} from './winter-assets.js'
 import art0 from './winter-art/LOD0.glb'
 import art1 from './winter-art/LOD1.glb'
 import art2 from './winter-art/LOD2.glb'
@@ -61,11 +61,7 @@ function house(x,z,angle,w,h,d,id){
  mat.userData.base=1;obj.userData.base=1
  models.push({p:gp,x,z,angle,w,d,top:h+w*.32,fade:1})
  walls.push({x,z,angle,w:w/2+.29,d:d/2+.39})
- for(let side of [-1,1])for(let v of [-.58,.53]){
-  let u=side*(w/2+.32),q=v*d,c=cos(angle),s=sin(angle)
-  let X=x+c*u+s*q,Z=z-s*u+c*q
-  scatterWinter('drift'+(1+(id+(side>0?1:0))%3),X,height(X,Z)-.1,Z,angle+PI/2,.68,.65,.7)
- }
+
 }
 
 function cargo(x,z,n){
@@ -117,7 +113,10 @@ function paving(image){
  let geo=new T.PlaneGeometry(64,64,200,200);geo.rotateX(-A)
  let attr=geo.attributes.position
  for(let i=0;i<attr.count;i++){let x=attr.getX(i),z=attr.getZ(i)
- attr.setY(i,min(1,max(0,min(abs(z-24),abs(x+32))-2.55))*.15*min(1,max(0,snowAt(x*32+1024,z*32+1024)/1.4))*(.84+.16*sin(x*2+z)))}
+ let across=min(abs(x),abs(z)),along=max(abs(x),abs(z))
+ let blend=limit((along-6)/4,0,1)*limit((30-along)/5,0,1)*limit((6-across)/2,0,1)
+ let profile=blend?(abs(x)<abs(z)?laneHeight(x,z):laneHeight(z,x)):0
+ attr.setY(i,blend*max(.006,.053+profile*.77)+(1-blend)*min(1,max(0,min(abs(z-24),abs(x+32))-2.55))*.15*min(1,max(0,snowAt(x*32+1024,z*32+1024)/1.4))*(.84+.16*sin(x*2+z)))}
  geo.computeVertexNormals()
  let m=mesh(scene,geo,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.21}),OX,0,OZ);m.castShadow=false;winterPaving(m.material)
 }
@@ -295,11 +294,11 @@ async function init(){
  if(j===2)mesh(shelf,ball,snow,u,y+.2,0,.24,.121,.94)
  }
  bake(shelf);walls.push({x:x+.8,z,w:1.25,d:1.14,angle:0})}
- setupTown();finishWinter(scene,grove,tint37)
+ setupTown()
  cat=hero(scene)
  
  for(let j=0;j<3;j++)animals.push({model:wolf(scene),x:0,z:0,hp:0,face:0,vx:0,vz:0,wind:0,leap:0,flash:0,air:0,dead:0,stun:0})
- guardian=wolf(scene,true);buildRange();villageLife();finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit();function draw(dt){step(dt);renderAlpine()}
+ guardian=wolf(scene,true);buildRange();villageLife();finishWinter(scene,grove,tint37);finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit();function draw(dt){step(dt);renderAlpine()}
  draw(.016)
  prepareSpells()
  document.querySelector('#load').remove()
