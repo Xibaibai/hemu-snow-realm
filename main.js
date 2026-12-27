@@ -28,7 +28,7 @@ import fire from './Fire.wav'
 import bolt from './Storm.wav'
 import slash from './Slash.wav'
 const {PI,sin,cos,hypot,atan2,abs,max,min}=Math,rand=rng(89),V=vec,A=PI/2
-const practice=location.hash==='#practice'
+const showcase=location.hash==='#spells',practice=showcase||location.hash==='#practice'
 const nature=createNature((x,z)=>height(x,z)-limit((8.2-riverAt(x,z))*.62,0,1.2))
 const snowRender=createSnowRenderer(T,nature)
 let naturalIce,villagePhysics,simReady=false,lastSave=0
@@ -197,7 +197,32 @@ function initSettings(){
  panel.onclose=()=>{keys.clear();drag=null}
  for(let b of document.querySelectorAll('[data-quality]'))b.onclick=()=>setQuality(Number(b.dataset.quality),true)
 }
+function preview58(k){
+ clearWaves();trial();angle=0;pitch=.55
+ zoom=cam.aspect<1?('ru'.includes(k)?40:29):'ru'.includes(k)?23:19
+ Object.assign(animals[1],{x:0,z:-66})
+ focus.set(p.x,1.65+floorAt(p.x,p.z),p.z)
+ cast(k);p.face=PI
+ for(const b of document.querySelectorAll('#spells58 button'))b.setAttribute('aria-pressed',String(b.dataset.key===k))
+}
+function gallery58(){
+ const style=document.createElement('style')
+ style.textContent=`
+ body>*:not(canvas):not(#spells58){display:none!important}
+ #spells58{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:4px;z-index:9999;background:#102232dd;padding:6px;border-radius:14px}
+ #spells58 button,#spells58 a{position:static;display:block;width:clamp(37px,12vw,76px);padding:7px 0;border:0;border-radius:9px;text-align:center;background:#294157;color:white;font:14px/1.45 sans-serif;text-decoration:none;cursor:pointer}
+ #spells58 button[aria-pressed=true]{background:#ace6ff;color:#092439}`
+ document.head.append(style)
+ const bar=document.createElement('nav');bar.id='spells58'
+ for(const [key,name] of Object.entries({r:'冰晶',f:'火环',t:'星链',u:'风暴',i:'陨星',o:'重力'})){
+  const b=document.createElement('button');b.dataset.key=key;b.innerHTML=key.toUpperCase()+'<br>'+name
+  b.onclick=()=>{enableSound();preview58(key)};bar.append(b)
+ }
+ bar.insertAdjacentHTML('beforeend','<a href="./index.html">返回<br>村庄</a>')
+ bar.lastChild.onclick=ev=>{ev.preventDefault();location.hash="";location.reload()};document.body.append(bar);preview58('r')
+}
 onkeydown=e=>{
+ if(showcase){if(!e.repeat&&!e.ctrlKey&&!e.altKey&&/^[rftuio]$/i.test(e.key)){enableSound();preview58(e.key.toLowerCase())}return}
  if(e.key==='F2'){e.preventDefault();if(!e.repeat)setQuality((quality39+1)%3,true);return}
  if($('settingsPanel').open)return
  if(e.target.tagName==='INPUT'){if(e.key==='Escape')toggle();return}
@@ -238,7 +263,7 @@ function shot(x,z,q,start,len,small,k){
 }
 function vfx(){
  if(battle){impact(p.action.k);return}
- if(p.action.k==='r'){nature.spell('r',p.x,p.z,5);iceWave();riverSpell()}
+ if(p.action.k==='r'){if(!showcase)nature.spell('r',p.x,p.z,5);iceWave();if(!showcase)riverSpell()}
  if('ftuio'.includes(p.action.k)){unleash(p.action.k);return}
  let origin=V(p.x,0,p.z),q=p.face,k=p.action.k
  for(let i=-3;i<=3;i++){
@@ -317,10 +342,10 @@ function step(dt){
  if(waterWalk(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
  if(waterWalk(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
  riverWater?.tick(dt,now,p,!ride&&!lift&&!contest&&waterDepth(p.x,p.z)>.06,nature.rise)
- focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:2.8)+floorAt(p.x,p.z)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
+ focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:showcase?1.77:2.8)+floorAt(p.x,p.z)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
  if(battle)focus.lerp(V((p.x+battle.b.x)*.36,1.15,-64+(p.z+65)*.4+(battle.b.z+65)*.34),1-Math.exp(-6*dt))
  cam.position.copy(focus).add(V(s*cos(pitch),sin(pitch),c*cos(pitch)).multiplyScalar(zoom))
- worldSky.position.set(cam.position.x,54+height(p.x,p.z),cam.position.z);cam.position.y=max(cam.position.y,height(cam.position.x,cam.position.z)+1.9);cam.lookAt(focus);combatCamera(dt);cam.updateMatrixWorld();for(const o of signs){let v=o.getWorldPosition(V()).applyMatrix4(cam.matrixWorldInverse);o.visible=-v.z>zoom*(contest?1.6:.71)&&-v.z<60}
+ worldSky.position.set(cam.position.x,54+height(p.x,p.z),cam.position.z);cam.position.y=max(cam.position.y,height(cam.position.x,cam.position.z)+1.9);cam.lookAt(focus);combatCamera(dt);cam.updateMatrixWorld();for(const o of signs){let v=o.getWorldPosition(V()).applyMatrix4(cam.matrixWorldInverse);o.visible=!showcase&&-v.z>zoom*(contest?1.6:.71)&&-v.z<60}
  for(let o of models){
  let dx=o.x-p.x,dz=o.z-p.z,d=dx*s+dz*c
  let blocked=(d>0&&abs(dx*c-dz*s)<max(o.w,o.d)*.7&&d<(o.top-1)/Math.tan(pitch)+o.d*.68);o.fade+=((blocked?.105:1)-o.fade)*(1-Math.exp(-18*dt));for(let m of o.p.children){m.material.opacity=o.fade*m.userData.base;m.material.depthWrite=o.fade>.85&&!m.material.map?.isCanvasTexture?true:o.fade>.85&&m.userData.base===1}
@@ -386,7 +411,8 @@ async function init(){
  if(saveWarning)toast(saveWarning)
  window.probe={nature,naturalIce,saveEnvironment,villagePhysics,winterArt,atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
  Object.assign(window.probe,{riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
- if(practice){
+ if(showcase){gallery58();draw(.016)}
+ else if(practice){
   beginDuel();draw(.016)
  }
  if(!window.capture){let last=performance.now();function frameLoop(t){tunePhone((t-last)/1000);draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}

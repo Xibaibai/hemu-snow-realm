@@ -94,7 +94,7 @@ function unleash(k){
   e.core=new T.Mesh(new T.IcosahedronGeometry(1,k==='i'?1:3),shell)
   e.core.userData.dispose=true;root.add(e.core)
  }
- elements.push(e);weatherSpell(e);chime(k==='i'?'heavy':k)
+ mantle58(e);elements.push(e);if(!showcase)weatherSpell(e);chime(k==='i'?'heavy':k)
 }
 const sprite38=new T.Object3D(),color38=new T.Color()
 function bit38(e,x,y,z,s,c,a,h=s){
@@ -105,7 +105,7 @@ function bit38(e,x,y,z,s,c,a,h=s){
 }
 function lightning38(e){
  let chain=e.marks.length?e.marks:[-.89,0,.89].map(a=>({x:e.x+6*sin(p.face+a),z:e.z+6*cos(p.face+a)}))
- e.links=chain.map(b=>({b,flash:glow(e.root,0,0,0,4,0x47ceff),rays:Array.from({length:9},(_,j)=>silk38(e,j===1?0xffffff:0x59acff,28))}))
+ e.links=chain.map(b=>({b,flash:glow(e.root,0,0,0,4,0x47ceff),rays:Array.from({length:13},(_,j)=>silk38(e,j===1?0xffffff:0x59acff,28))}))
 }
 function shock38(e,t){
  let from=V(0,1.22,0)
@@ -120,6 +120,14 @@ function shock38(e,t){
   let seed=Math.floor(t*19)+i*49,dx=to.x-from.x,dz=to.z-from.z,l=hypot(dx,dz)||1
   for(let [j,ray] of rays.entries()){
    let branch=j>=2,start=branch?.12+(j-2)*.16:0
+   if(j>=9){
+    const angle=j*2.4+seed*.17,spread=unit37((u-.12)*9)
+    ray(intensity*spread,(f,n)=>{
+     const d=f*spread*2.5,q=.18*sin(seed+n*n)*sin(PI*f)
+     return [to.x+d*sin(angle)+q,to.y*(1-f)+.09+q,to.z+d*cos(angle)-q,.105*(1-f),cos(angle),.5,-sin(angle)]
+    })
+    continue
+   }
    if(j>=7){
     ray(intensity*(j===7?.58:1.42)*(.65+.35*cos(22*u)),(f,n)=>{
      let q=n*n*9.39+seed
@@ -248,6 +256,11 @@ function tickElements(dt){
     let u=(j*.619+t*.62)%1,a=j*2.4+t*4+u*4,d=v?v*9:5.6-4.7*u
     bit38(e,d*sin(a),.3+u*altitude+.25*sin(a),d*cos(a),.098*f,j%3?0x79519b:0xe19aff,a,.18*f)
    }
+  }
+  if(e.mantle){
+   e.mantle.material.uniforms.age.value=t
+   e.mantle.visible=t<({f:2.92,u:1.21,i:1.83,o:2.6}[k])
+   if(k==='o')e.mantle.position.y=core.position.y
   }
   bits.instanceMatrix.needsUpdate=true;if(bits.instanceColor)bits.instanceColor.needsUpdate=true
  }

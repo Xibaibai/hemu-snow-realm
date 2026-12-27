@@ -49,22 +49,41 @@ function sheet(x,z){
  float edge=exp(-abs(d-front)*3.)*max(.0,1.-age);
  float crack=texture2D(lines,v).a;
  float veins=texture2D(lines,v.yx*.76+.13).a;
- float streak=pow(.5+.5*cos(p.y*45.+p.x*21.+sin(12.*p.x)),6.);
- vec3 ice=mix(vec3(.015,.14,.34),vec3(.18,.69,.97),streak*.28+veins*.48+.19);
- ice+=vec3(.42,1.35,1.76)*(crack*(.77+edge)+edge);
- float opacity=mask*(.53+.27*crack+.18*veins)+edge*.5;
+ // Six branching rays lead the freeze. A second pulse follows the shattering spikes.
+ float radius=length(p)*14.;
+ float axis=abs(fract(a*.95492966+.5)-.5)*1.04719755;
+ vec2 spoke=radius*vec2(cos(axis),sin(axis));
+ float branch=abs(fract((spoke.x-spoke.y*.58)*.82+.5)-.5);
+ float rays=(1.-smoothstep(.015,.12,min(spoke.y,branch+spoke.y*.085)))
+            *smoothstep(.35,1.45,radius);
+ float burst=exp(-abs(age-.84-radius/16.)*13.);
+ float rim=1.-smoothstep(.0,.13,abs(radius-6.28));
+ float gleam=pow(.5+.5*cos(p.y*45.+p.x*21.+sin(12.*p.x)-age*1.4),8.);
+ vec3 ice=mix(vec3(.015,.14,.34),vec3(.18,.69,.97),gleam*.19+veins*.48+.19);
+ ice+=vec3(.42,1.35,1.76)*(crack*(.67+edge+burst)+edge);
+ ice+=vec3(.58,.88,1.)*(rays*(.25+edge+burst)+rim*.55+burst*.14);
+ float opacity=mask*(.49+.27*crack+.18*veins+.16*rays+.22*rim)+edge*.5;
  gl_FragColor=vec4(ice,clamp(opacity*fade,0.,1.));}`})
  let m=new T.Mesh(geo,mat);m.userData.dispose=true;return m
 }
-// Asymmetric six-sided shards, dark roots and luminous tips.
+// Uneven shoulders, alternating facets and narrow bright seams in one instanced draw.
 function needles(count){
  let pts=[],rgb=[]
+ const shoulder=[.61,.74,.64,.79,.67,.72],tip=[.48,1,.08]
+ const facet=[[.05,.34,.83],[.42,1,1.46],[.09,.58,1],[.035,.2,.66],[.25,.85,1.38],[.08,.48,.92]]
+ const at=(j,y,r)=>[r*sin(j*PI/3)+y*.21,y,r*cos(j*PI/3)]
+ const blend=(a,b,t)=>a.map((v,j)=>v+(b[j]-v)*t)
+ const tri=(a,b,c,u,v,w)=>{pts.push(...a,...b,...c);rgb.push(...u,...v,...w)}
  for(let i=0;i<6;i++){
-  let at=(j,y,r)=>[r*sin(j*PI/3)+y*.21,y,r*cos(j*PI/3)]
-  let a=at(i,0,1),b=at(i+1,0,1),c=at(i,.69,.77),d=at(i+1,.69,.77)
-  let col=i%2?[.09,.61,1]:[.34,1,1.45],base=[.012,.085,.43]
-  pts.push(...a,...b,...c,...b,...d,...c,...c,...d,.48,1,.08)
-  rgb.push(...base,...base,...col,...base,...col,...col,...col,...col,1.65,2,2)
+  let j=(i+1)%6,a=at(i,0,1),b=at(j,0,1),c=at(i,shoulder[i],.77),d=at(j,shoulder[j],.77)
+  let foot=blend(a,b,.035),ridge=blend(c,d,.085)
+  let col=facet[i],base=[.012,.055,.24],light=[1.35,1.9,2],top=blend(col,light,i%2?.34:.12)
+  tri(a,foot,c,base,base,light)
+  tri(foot,ridge,c,base,light,light)
+  tri(foot,b,ridge,base,base,col)
+  tri(b,d,ridge,base,col,col)
+  tri(c,ridge,tip,light,light,light)
+  tri(ridge,d,tip,top,col,light)
  }
  let geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))

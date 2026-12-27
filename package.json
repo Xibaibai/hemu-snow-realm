@@ -1,6 +1,6 @@
 {
   "name": "hemu-snow-realm",
-  "version": "5.5.0",
+  "version": "5.8.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "build": "node prepare-map.mjs && node build.mjs",
     "test": "npm run build && npm run test:unit && npm run test:browser",
     "test:unit": "node water-test.mjs && node --test sword.test.mjs nature.test.mjs traction.test.mjs water-navigation.test.mjs river-quest.test.mjs",
-    "test:browser": "node sword-test.cjs && node nature-test.cjs && node mobile-test.cjs && node winter-art-test.cjs && node water-browser.cjs && node access-test.cjs && node atlas-test.cjs && node ice-test.cjs && node element-test.cjs && node life-test.cjs && node trip.cjs && node settings-test.cjs && node river-quest-browser.cjs",
+    "test:browser": "node spell-test.cjs && node sword-test.cjs && node nature-test.cjs && node mobile-test.cjs && node winter-art-test.cjs && node water-browser.cjs && node access-test.cjs && node atlas-test.cjs && node ice-test.cjs && node element-test.cjs && node life-test.cjs && node trip.cjs && node settings-test.cjs && node river-quest-browser.cjs",
     "bench": "npm run build && node performance-test.cjs"
   },
   "dependencies": {

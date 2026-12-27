@@ -103,11 +103,20 @@ function renderAlpine(){
  if(size.x>960)size.multiplyScalar(scales39[quality39]).floor()
  if(!pass){
  let target=new T.WebGLRenderTarget(size.x,size.y,{depthTexture:new T.DepthTexture(size.x,size.y),samples:0})
- let mat=new T.ShaderMaterial({uniforms:{pic:{value:target.texture},depthMap:{value:target.depthTexture},dims:{value:size},invProj:{value:new T.Matrix4()},camWorld:{value:new T.Matrix4()},fogTint:{value:scene.fog.color},fogAmount:{value:scene.fog.density},envTime:atmosphere.time,envSnow:atmosphere.snow},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
- varying vec2 v;uniform sampler2D pic,depthMap;uniform vec2 dims;uniform mat4 invProj,camWorld;uniform vec3 fogTint;uniform float fogAmount,envTime,envSnow;
+ let mat=new T.ShaderMaterial({uniforms:{warp:{value:new T.Vector4(0,0,0,0)},pic:{value:target.texture},depthMap:{value:target.depthTexture},dims:{value:size},invProj:{value:new T.Matrix4()},camWorld:{value:new T.Matrix4()},fogTint:{value:scene.fog.color},fogAmount:{value:scene.fog.density},envTime:atmosphere.time,envSnow:atmosphere.snow},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
+ varying vec2 v;uniform vec4 warp;uniform sampler2D pic,depthMap;uniform vec2 dims;uniform mat4 invProj,camWorld;uniform vec3 fogTint;uniform float fogAmount,envTime,envSnow;
  float dist(vec2 p){return .15/(1.-texture2D(depthMap,p).r*.999717);}
  void main(){
- vec3 c=texture2D(pic,v).rgb,b=vec3(0.);
+ vec2 src=v;
+ if(warp.z>0.){
+  vec2 aspect=vec2(dims.x/dims.y,1.);
+  vec2 delta=(v-warp.xy)*aspect/warp.z;
+  float d=length(delta);
+  float falloff=1.-smoothstep(.28,1.,d);
+  if(warp.w>0.)src.x+=warp.z*.006*warp.w*falloff*sin(48.*delta.y-envTime*9.+3.*sin(delta.x*11.));
+  else src+=delta/aspect*warp.z*warp.w*.32*falloff*smoothstep(.22,.44,d);
+ }
+ vec3 c=texture2D(pic,src).rgb,b=vec3(0.);
  float z=dist(v),occ=0.;
  for(int i=0;i<5;i++){
  float j=float(i)*2.;vec2 o=vec2(sin(j*2.4),cos(j*2.4))/dims;
@@ -135,6 +144,17 @@ function renderAlpine(){
  }
  pass.quad.material.uniforms.dims.value.copy(size);pass.target.setSize(size.x,size.y)
  let u=pass.quad.material.uniforms;u.invProj.value.copy(cam.projectionMatrixInverse);u.camWorld.value.copy(cam.matrixWorld);u.fogAmount.value=scene.fog.density
+ const warp=u.warp.value;warp.z=0
+ for(let j=elements.length-1;j>=0;j--){
+  const e=elements[j],fire=e.k==='f'
+  if(!fire&&e.k!=='o'||e.t>=(fire?2.92:2.6))continue
+  const pos=V(e.x,e.y+(fire?2.3:e.core.position.y),e.z).applyMatrix4(cam.matrixWorldInverse)
+  if(pos.z>=-3)continue
+  const radius=-2.8*cam.projectionMatrix.elements[5]/pos.z
+  pos.applyMatrix4(cam.projectionMatrix)
+  warp.set(.5+.5*pos.x,.5+.5*pos.y,radius,unit37(e.t*5)*(fire?unit37((2.92-e.t)*3):-unit37((2.6-e.t)*4)))
+  break
+ }
  riverWater.prepare(r,scene,cam,size,sun,atmosphere.day.value,worldSky.material.map,quality39)
  r.setRenderTarget(pass.target);r.render(scene,cam);r.setRenderTarget(null);r.render(pass.quad,cam)
 }
