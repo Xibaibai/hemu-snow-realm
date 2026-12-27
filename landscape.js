@@ -65,16 +65,15 @@ function buildLand(){
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
  let patch=mesh(scene,g,m,0,0,0);patch.castShadow=false
  }
- let shore=new Form
  for(let z=-1510;z<192;z+=2){
  let x=riverX(z),u=riverX(z+2)
  if(z%2===0)for(let s of [-1,1]){
  if(random()<.29)continue
  let b=x+s*(7.1+random()*2.25);if(nearBridge(b,z))continue
  let h=.23+random()**1.7*1.18,r=.49+random()*.94,w=.57+random()*1.97,a=random()*.63
- shore.rock(b,-.17,z,r,h,w,0x344f63,a).rock(b,h*.51-.095,z,r*.97,h*.51,w*.94,0xe1edff,a,1)
+ scatterWinter('rock'+(1+Math.floor(random()*4)),b,-.33,z,a,r*.94,h*1.35,w*1.12)
+ if(random()<.26&&!nearBridge(x+s*5.5,z))scatterWinter('ice'+(1+Math.floor(random()*3)),x+s*5.5,-.47,z,0,.57,.72,.68)
  }}
- shore.mesh(scene)
  let gravel=new Form
  for(let {path,major,name}of atlas42.roads){
  if(name?.endsWith('桥'))continue
@@ -160,15 +159,8 @@ function buildCourtyards(){
      if(!clear)break
     }
     if(!clear)continue
-    let key=Math.floor(mx/115)+','+Math.floor(mz/115),f=bins.get(key)
-    if(!f){f=new Form;bins.set(key,f)}
     let y=height(x,z),Y=height(X,Z),wood= random()<.5?0x77513a:0x896247
-    for(let [px,py,pz] of [[x,y,z],[X,Y,Z]]){
-     let key=Math.round(px*100)+','+Math.round(pz*100)
-     if(posts.has(key))continue;posts.add(key)
-     f.box(px,py+.52,pz,.15,1.35,.15,wood).box(px,py+1.21,pz,.18,.09,.18,snow)
-    }
-    for(let h of [.38,.88])f.box(mx,(y+Y)/2+h,mz,.095,.105,L+.08,wood,angle)
+    scatterWinter('fence'+(1+Math.floor(random()*3)),mx,(y+Y)/2,mz,angle+PI/2,L/3.12,1,1)
     barriers.push({x:mx,z:mz,w:.075,d:L/2+.04,angle})
    }
   }
@@ -237,7 +229,7 @@ function villageTemplate(kind){
  return f.mesh(null)
 }
 function buildHouses(){
- const templates=[0,1,2,3,4,5].map(villageTemplate),bins=new Map
+ const bins=new Map
  for(let [index,path] of atlas42.homes.entries()){
  let info=atlas42.landmarks[index]
  let a=path.slice(0,-1);if(a.length<3)continue
@@ -258,15 +250,23 @@ function buildHouses(){
   m.info=info;m.outline=X.map((q,i)=>[q-u,Z[i]-v]);m.kind=0;m.h=info.type==='ger'?.33:.85
  }
  walls.push(m);buildings42.push(m)
+ if(!info&&x< -620&&z> -1000&&id%3===0){
+  for(let side of [-1,1]){
+   let X=x+side*(m.w+.2)*c,Z=z-side*(m.w+.2)*s
+   scatterWinter('drift'+(1+id%3),X,height(X,Z)-.1,Z,angle+PI/2,.68,.62,.72)
+  }
+ }
  if(!bins.has(key))bins.set(key,[])
  bins.get(key).push(m)
  if(!info&&id%2===0)for(let j of [-1,1])snowEdges.push([x+j*(m.w+.12)*c,z-j*(m.w+.12)*s])
  }
  for(let items of bins.values()){
- let sample=items[0].info?landmarkModel(items[0]):templates[items[0].kind],o=new T.InstancedMesh(sample.geometry,sample.material,items.length),dummy=new T.Object3D
+ let b0=items[0],name=b0.kind>=4?'inn':b0.kind>=2?(b0.kind===2?'inn':'shop'):'cabin'
+ let sample=b0.info?landmarkModel(b0):null,o=sample?new T.InstancedMesh(sample.geometry,sample.material,items.length):winterMesh(name,1,items.length),dummy=new T.Object3D
+ o.userData.winterName=sample?null:name
  for(let [i,b] of items.entries()){
  dummy.position.set(b.x,height(b.x,b.z),b.z)
- if(!b.info)dummy.scale.set((b.w-.14)/3,b.h,(b.d-.14)/3.5)
+ if(!b.info)dummy.scale.set((b.w-.14)/3,b.h*(name==='inn'?1.55:1),(b.d-.14)/3.5)
  dummy.rotation.y=b.angle;dummy.updateMatrix()
  o.setMatrixAt(i,dummy.matrix);b.mesh=o;b.index=i;b.matrix=dummy.matrix.clone()
  }
@@ -284,8 +284,11 @@ function nearbyBuildings42(x,z,radius){
 }
 function tickAtlas(dt){
  stepSurface(dt)
+ tickWinter(p.x,p.z)
  let next=new Set
- for(let o of districtMeshes){if(!o.boundingSphere)o.computeBoundingSphere();let d=o.boundingSphere.center.distanceTo(focus);o.visible=d<o.boundingSphere.radius+185;o.castShadow=d<o.boundingSphere.radius+38}
+ for(let o of districtMeshes){if(!o.boundingSphere)o.computeBoundingSphere();let d=o.boundingSphere.center.distanceTo(focus);o.visible=d<o.boundingSphere.radius+185;o.castShadow=d<o.boundingSphere.radius+38
+  if(o.userData.winterName)setWinterLevel(o,o.userData.winterName,d<36?0:d<90?1:2)
+ }
  for(let o of fenceMeshes42){let b=o.geometry.boundingSphere,d=b.center.distanceTo(focus);o.visible=d<b.radius+155;o.castShadow=d<b.radius+30}
  let a=sin(angle),b=cos(angle)
  // Occlusion can only affect nearby buildings. Reuse the collision grid.

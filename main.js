@@ -1,5 +1,9 @@
 import atlas42 from './hemumap.json'
 import {landmarkModel} from './landmarks.js'
+import {loadWinterAssets as loadWinterArt,winterArt,winterMesh,winterObject,setWinterLevel,scatterWinter,finishWinter,tickWinter} from './winter-assets.js'
+import art0 from './winter-art/LOD0.glb'
+import art1 from './winter-art/LOD1.glb'
+import art2 from './winter-art/LOD2.glb'
 import * as T from 'three'
 import {makeWater,WATER_Y} from './water.js'
 import {atmosphere,wetShoreMaterial,enhanceSky,tickAtmosphere} from './atmosphere.js'
@@ -48,75 +52,22 @@ function mat(im,x,y,n,color){
  let map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;map.wrapS=map.wrapT=T.RepeatWrapping
  return new T.MeshStandardMaterial({map,color,bumpMap:map,bumpScale:.13,roughness:.86})}
 function house(x,z,angle,w,h,d,id){
- let p=group(scene,x,terrace(x,z),z);p.rotation.y=angle
- let peak=w*(.30+.035*(id%3)),rise=peak/(w/2),slope=Math.atan(rise),e=w/2+.53,L=e/cos(slope),top=h+peak
- const panel=oak
- box(p,rock,0,.44,0,w+.24,.88,d+.23);box(p,panel,0,(h+.7)/2,0,w,h-.7,d)
- for(let s of [-1,1]){
- let q=s*d/2
- for(let j of [-1,1]){
- box(p,rock,j*(w/2-.06),.47,q,.51,.94,.51)
- }
- for(let v of [.89,h]){box(p,wood,0,v,q,w+.45,.23,.27);box(p,wood,s*w/2,v,0,.28,.23,d+.34)}
- for(let j of [-1,1]){
- let u=j*w*.324
- box(p,oak,u,1.92,q,1.23,1.55,.35);box(p,houseGlass,u,1.94,q+s*.187,.92,1.15,.06)
- for(let k of [-1,0,1])box(p,oak,u+k*.31,1.94,q+s*.23,.055,1.19,.07)
- box(p,oak,u,2.04,q+s*.24,1.02,.067,.08);box(p,snow,u,1.23,q+s*.14,1.33,.12,.36)
- }
- for(let v of [-1,1]){
- box(p,oak,s*w/2,2,v*d*.29,.34,1.47,1.37)
- box(p,houseGlass,s*(w/2+.177),2,v*d*.29,.05,1.14,1.08)
- box(p,wood,s*(w/2+.22),2,v*d*.29,.08,1.16,.08)
- box(p,wood,s*(w/2+.22),2,v*d*.29,.08,.08,1.16)
- }
- let mid=s*e/2,y=top-rise*e/2
- box(p,slate,mid,y,0,L,.24,d+1.22).rotation.z=-s*slope
- // Edge build-up of frost
-
- // Vary depth and coverage continuously over the slope.
- let geo=new T.PlaneGeometry(1,1,52,42),attr=geo.attributes.position
- for(let j=0;j<attr.count;j++){
-   let u=attr.getX(j)+.5,v=attr.getY(j)+.5
-   let noise=sin(v*13+id)*.08+sin(31*v+id)*.046+cos(v*46+u*18)*.024+.042*rand()
-   let ridge=(.33+noise+sin(id*4)*.12-u)*1.32
-   let edge=u-.91+.4*noise
-   let h=Math.min(.13,Math.max(ridge,edge*2,(Math.abs(v-.5)-.44)*2+noise*.5))
-   attr.setXYZ(j,s*e*u,top-u*rise*e+.144+h+.034*rand(),-s*(v-.5)*(d+1.25))
- }
- geo.computeVertexNormals()
- roofCap(p,geo,s,e,rise,top,d)
- box(p,oak,s*e,top-e*rise-.12,0,.28,.34,d+1.52)
- for(let j=0;j<9;j++)box(p,wood,s*(e-.24),top-e*rise-.29,(j-4)*d/8,.98,.18,.18).rotation.z=-s*slope
- for(let j=-7;j<=7;j++){
- let u=j*w/15,v=peak-abs(u)*rise;box(p,oak,u,h+v/2,q,w/15+.005,v,.18)}
- beam(p,wood,V(-e,top-e*rise,q+s*.64),V(0,top+.05,q+s*.64),.3,.33)
- beam(p,wood,V(e,top-e*rise,q+s*.64),V(0,top+.05,q+s*.64),.3,.33)
- box(p,wood,0,h+peak*.46,q+s*.14,.23,peak,.23)
- box(p,wood,0,h+.25,q+s*.18,w,.21,.26)
- box(p,oak,0,h+.93,q+s*.21,1,1.18,.2);box(p,houseGlass,0,h+.93,q+s*.337,.74,.91,.05)
- box(p,wood,0,h+.93,q+s*.38,.08,1,.08);box(p,wood,0,h+.93,q+s*.38,.9,.08,.08)
- }
- box(p,oak,0,1.48,d/2+.12,1.98,2.98,.26)
- for(let j=-3;j<=3;j++)box(p,wood,j*.225,1.45,d/2+.29,.214,2.76,.12)
- for(let s of [-1,1]){box(p,metal,0,1.5+s*.8,d/2+.38,1.59,.105,.07);box(p,wood,s,1.6,d/2+.3,.19,3.2,.26)}
- mesh(p,ball,0xd99a3b,.56,1.56,d/2+.48,.1,.1,.1)
- for(let j=0;j<3;j++)box(p,rock,0,.075+j*.105,d/2+.93-j*.33,2.48,.15,.51)
- box(p,wood,0,3.24,d/2+.51,2.54,.22,1.1).rotation.x=.26
- box(p,snow,0,3.39,d/2+.51,2.57,.12,1.12).rotation.x=.26
- box(p,wood,0,top+.08,0,.41,.43,d+1.66);box(p,snow,0,top+.34,0,.5,.16,d+1.62)
- for(let side of [-1,1]){
- for(let j of [-1,1])beam(p,wood,V(0,top-.32,side*(d/2+.28)),V(j*w*.39,h+.24,side*(d/2+.28)),.17,.15)
- }
- for(let [u,v]of [[-.26*w,-d*.24]]){box(p,rock,u,top-.46,v,.85,3.28,.89);box(p,oak,u,top+1.15,v,1.15,.23,1.2);box(p,snow,u,top+1.3,v,1.19,.13,1.26)}
- bake(p)
- let wallsForm=new Form;logWalls(wallsForm,w,d,.9,h-.06,id+100)
- wallsForm.mesh(p)
- const shade=stain(p,0x131727,1,.96);shade.scale.set(w*1.95,1,d*2);shade.position.y=.19
- for(let child of p.children){child.material=child.material.clone();child.userData.base=child.material.opacity;child.material.transparent=true}
- models.push({p,x,z,angle,w,d,top,fade:1})
+ let name=['cabin','inn','shop','cabin'][id%4],gp=group(scene,x,terrace(x,z),z)
+ gp.rotation.y=angle
+ let obj=winterObject(name),mat=obj.material.clone()
+ mat.onBeforeCompile=obj.material.onBeforeCompile;mat.customProgramCacheKey=obj.material.customProgramCacheKey
+ mat.transparent=true;obj.material=mat
+ obj.scale.set(w/6,(h+w*.32)/6.9,d/7);gp.add(obj)
+ mat.userData.base=1;obj.userData.base=1
+ models.push({p:gp,x,z,angle,w,d,top:h+w*.32,fade:1})
  walls.push({x,z,angle,w:w/2+.29,d:d/2+.39})
+ for(let side of [-1,1])for(let v of [-.58,.53]){
+  let u=side*(w/2+.32),q=v*d,c=cos(angle),s=sin(angle)
+  let X=x+c*u+s*q,Z=z-s*u+c*q
+  scatterWinter('drift'+(1+(id+(side>0?1:0))%3),X,height(X,Z)-.1,Z,angle+PI/2,.68,.65,.7)
+ }
 }
+
 function cargo(x,z,n){
  let p=group(scene,x,0,z)
  for(let j=0;j<n;j++){
@@ -328,6 +279,7 @@ function step(dt){
 /*VALLEY*/
 async function init(){
  initSettings()
+ await loadWinterArt([art0,art1,art2])
  let [im,road]=await Promise.all([atlas,street].map(async src=>{let i=new Image;i.src=src;await i.decode();return i}))
  ;[wood,slate,rock,lime,oak]=[0,1,2,3,4].map((v)=>mat(im,v%2,(v>>1)%2,im.width/2,[0xd2b596,0xb3c0d3,0xb4b0b2,0xfff3e7,0x896f67][v]))
  slate.map.center.set(.5,.5);slate.map.rotation=A;slate.map.repeat.set(1.32,1.54);paving(road)
@@ -343,7 +295,7 @@ async function init(){
  if(j===2)mesh(shelf,ball,snow,u,y+.2,0,.24,.121,.94)
  }
  bake(shelf);walls.push({x:x+.8,z,w:1.25,d:1.14,angle:0})}
- setupTown()
+ setupTown();finishWinter(scene,grove,tint37)
  cat=hero(scene)
  
  for(let j=0;j<3;j++)animals.push({model:wolf(scene),x:0,z:0,hp:0,face:0,vx:0,vz:0,wind:0,leap:0,flash:0,air:0,dead:0,stun:0})
@@ -352,7 +304,7 @@ async function init(){
  prepareSpells()
  document.querySelector('#load').remove()
  if(saveWarning)toast(saveWarning)
- window.probe={atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
+ window.probe={winterArt,atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
  Object.assign(window.probe,{riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
  if(!window.capture){let last=performance.now();function frameLoop(t){draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}
 }

@@ -54,40 +54,25 @@ function terrain(){
  spindrift=new T.Points(dust,new T.PointsMaterial({color:0xffffff,size:.057,transparent:true,opacity:.85}));scene.add(spindrift)
 }
 function forest(){
- const templates=[]
- for(let i=0;i<6;i++){
- let f=new Form,h=6+rand()*3
- if(i<4){
- let a=[0,0,0]
- for(let j=1;j<=9;j++){
- let b=[sin(j*.66+i)*.19,j*h/9,j*.04]
- f.stick(a,b,.193-j*.014,0xf8eee0,.89)
- for(let k=0;k<3;k++){let t=rand();f.box(a[0]+t*(b[0]-a[0]),a[1]+t*h/9,a[2]+.02,.26-j*.013,.044+rand()*.06,.32-j*.021,0x3e3942,rand()*4)}
- if(j>=3)for(let side of [-1,1]){
- let angle=side*1.58+rand()*2+j*2.3,L=.72+rand()*1.11
- let end=[b[0]+L*sin(angle),b[1]+.9+rand(),b[2]+L*cos(angle)]
- f.stick(a,end,.071,0x433640,.23,5)
- for(let n=0;n<3;n++){
- let e=[end[0]+rand()-.5,end[1]+rand()*.95,end[2]+rand()-.5]
- f.stick(end,e,.023,0x514450,.2,4)
- if(n===0||rand()<.3)f.rock(...e,.46,.17,.4,i===2?0xf6b448:0xecf7ff,rand()*4)
- }}
- a=b}
- }else{
- spruce(f,h,i,true) }
- let src=f.mesh(null),count=i<4?113:173,tiles={}
- let m=new T.Object3D
- for(let n=0;n<count;){
- let a=i<4?[[ -1470,-252],[-1340,111],[-930,-784],[-1024,-591]][n%4]:[rand()*1690-1680,rand()*1210-1120]
- let x=a[0]+(rand()-.5)*110,z=a[1]+(rand()-.5)*110
- if(i<4&&n>=51){z=-740+rand()*826;x=riverX(z)-11-rand()*19}
- if(!inWorld(x,z)||!clearSite(x,z,1.4)||x>-110||riverAt(x,z)<10||hypot(x-OX,z-OZ)<25||hypot(x-INX,z-INZ)<24)continue
- m.position.set(x,height(x,z),z);m.rotation.y=rand()*6;m.scale.setScalar(.73+rand()*.46);m.updateMatrix();;(tiles[Math.floor(x/36)+","+Math.floor(z/36)]??=[]).push(m.matrix.clone());n++
- walls.push({x,z,w:.31,d:.31,angle:0})
- }
- for(let tile of Object.values(tiles)){let trees=new T.InstancedMesh(src.geometry,src.material,tile.length);tile.forEach((m,j)=>{trees.setMatrixAt(j,m);trees.setColorAt(j,tint37);grove.push({x:m.elements[12],z:m.elements[14],tree:trees,j})});trees.castShadow=trees.receiveShadow=true;scene.add(trees)}
+ let random=rng(842)
+ for(let i=0;i<17;i++){
+  let birch=i<12,count=birch?38:137
+  for(let n=0;n<count;){
+   let x,z
+   if(birch&&n<26){
+    let a=[[-1470,-252],[-1340,111],[-930,-784],[-1024,-591]][n%4]
+    x=a[0]+(random()-.5)*100;z=a[1]+(random()-.5)*100
+   }else if(birch){z=-740+random()*826;x=riverX(z)-11-random()*19}
+   else{x=random()*1690-1680;z=random()*1210-1120}
+   if(!inWorld(x,z)||!clearSite(x,z,1.4)||x>-110||riverAt(x,z)<10||hypot(x-OX,z-OZ)<25||hypot(x-INX,z-INZ)<24)continue
+   let name=birch?'birch'+String(i+1).padStart(2,'0'):'pine'+String(i-11).padStart(2,'0')
+   let scale=.73+random()*.46
+   scatterWinter(name,x,height(x,z)-.09,z,random()*6,scale)
+   walls.push({x,z,w:.31,d:.31,angle:0});n++
+  }
  }
 }
+
 function setupTown(){
  terrain();forest();alpine()
  for(let [i,[x,z,n]] of sites.entries()){
