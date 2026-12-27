@@ -52,7 +52,8 @@ function storeOffer(offer){
 // Walking and navigation share the same river rules. Prefer dry paths and bridges
 // while still allowing a shallow crossing when it makes the route shorter.
 function routeTerrainCost(x,z,pad=.34){
- if(!inWorld(x,z)||blocked42(x,z,pad))return Infinity
+ if(!inWorld(x,z)||blocked42(x,z,pad)||villagePhysics?.blocks(x,z,pad))return Infinity
+ if(naturalIce?.solid(x,z)&&!magicIce(x,z)&&naturalIce.thickness(x,z)<.125)return 9
  if(canCross(x,z))return 1
  let depth=waterDepth(x,z)
  return depth>.035?2.2+depth*5:Infinity
@@ -60,13 +61,18 @@ function routeTerrainCost(x,z,pad=.34){
 // Ice grows and disappears over time. Quantize its edge to the search grid so
 // a changing crossing invalidates cached paths without rebuilding every frame.
 function routeIceKey(){
- return flow42.floes.filter(f=>f.life>0).map(f=>[f.start,f.z,Math.floor(f.length*min(1,f.age*1.38))].join(',')).join(';')
+ return (villagePhysics?.revision||0)+'/' +flow42.floes.filter(f=>f.life>0).map(f=>[f.start,f.z,Math.floor(f.length*min(1,f.age*1.38))].join(',')).join(';')
 }
 // Lazy search across one-metre cells.
 function route42(site,x=p.x,z=p.z){
  if(!site||x>184)return null
  let iceKey=routeIceKey(),c=routeCache
  if(c&&c.iceKey!==iceKey){routeCache=null;c=null}
+ // Only crossings on this path can become unsafe when remote river cells freeze.
+ if(c?.crossings?.length&&c.iceRevision!==naturalIce.revision){
+  if(c.crossings.some(([u,v,w])=>routeTerrainCost(u,v)!==w)){routeCache=null;c=null}
+  else c.iceRevision=naturalIce.revision
+ }
  if(c&&c.site===site&&c.path.length){
  let i=c.i,best=Infinity
  for(let j=max(0,i-4);j<min(i+20,c.path.length);j++){
@@ -121,7 +127,9 @@ function route42(site,x=p.x,z=p.z){
  let exact=Number.isFinite(routeTerrainCost(u,v,.14))&&Number.isFinite(routeTerrainCost((a+u)/2,(b+v)/2,.14))
  let path=exact?[[u,v]]:[[a,b]]
  for(let j=i;j!==start;j=parents.get(j))path.push([X(j),Z(j)])
- path.reverse();routeCache={site,path,i:0,iceKey}
+ path.reverse()
+ const crossings=naturalIce?path.filter(([u,v])=>riverAt(u,v)<7.5&&!nearBridge(u,v)).map(([u,v])=>[u,v,routeTerrainCost(u,v)]):[]
+ routeCache={site,path,i:0,iceKey,crossings,iceRevision:naturalIce?.revision}
  return path[0]
  }
  for(let j of [1,-1,2400,-2400,2399,2401,-2399,-2401]){

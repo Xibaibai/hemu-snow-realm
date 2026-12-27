@@ -1,4 +1,43 @@
 let tires=[],busPanels=[],doors42=[],busGlow=[],boardChoice=-1,travelLegs=[]
+let coachSpeed=0,wheelSnow
+function makeWheelSnow(){
+ // Fixed-size spray pool. Stamping is independent of visibility and rendering.
+ const count=88,points=new Float32Array(count*3),velocity=new Float32Array(count*3)
+ const geometry=new T.BufferGeometry(),attr=new T.BufferAttribute(points,3)
+ geometry.setAttribute('position',attr)
+ const powder=new T.Points(geometry,new T.PointsMaterial({color:0xeaf5ff,size:.072,opacity:.65,transparent:true,depthWrite:false}))
+ powder.frustumCulled=false;scene.add(powder)
+ let active=0,emission=0
+ return function(dt,depth){
+  for(let i=active-1;i>=0;i--){
+   const j=i*3
+   velocity[j+1]-=9.81*dt
+   for(let k of [0,2])velocity[j+k]+=(.45*(k?nature.air.windZ:nature.air.windX)-velocity[j+k])*dt
+   for(let k=0;k<3;k++)points[j+k]+=velocity[j+k]*dt
+   if(points[j+1]<.07){
+    active--
+    points.copyWithin(j,active*3,active*3+3)
+    velocity.copyWithin(j,active*3,active*3+3)
+   }
+  }
+  if(depth>.006&&coachSpeed>2&&D(bus.position.x,bus.position.z)<48){
+   emission+=dt*min(135,coachSpeed*depth*130)
+   const s=sin(bus.rotation.y),c=cos(bus.rotation.y)
+   while(emission>=1){
+    emission--
+    if(active===count)continue
+    const j=3*active++,side=Math.random()<.5?-1:1
+    const outward=side*(.6+Math.random()*1.6),rear=-coachSpeed*(.04+.15*Math.random())
+    points[j]=bus.position.x+c*side*1.34-s*3
+    points[j+1]=.17;points[j+2]=bus.position.z-s*side*1.34-c*3
+    velocity[j]=c*outward+s*rear;velocity[j+2]=c*rear-s*outward
+    velocity[j+1]=.55+Math.random()*min(2.3,coachSpeed*.2)
+   }
+  }
+  powder.visible=active>0
+  if(active){geometry.setDrawRange(0,active);attr.needsUpdate=true}
+ }
+}
 function busBoard(text,size){
  let canvas=document.createElement('canvas');canvas.width=512;canvas.height=80
  let ctx=canvas.getContext('2d');ctx.fillStyle='#091e26';ctx.fillRect(0,0,512,80)
@@ -34,6 +73,7 @@ function coachGlazing(){
  }
 }
 function buildTransit(){
+ wheelSnow=makeWheelSnow()
  let coach=new Form,lights=new Form
  for(let [j,[x,z,name]]of stops.entries()){
  let leg=atlas42.paths.flat().find(a=>a[0][0]===x&&a[0][1]===z),[u,v]=leg?.[1]||[x+1,z],a=atan2(u-x,v-z)
@@ -107,22 +147,41 @@ function busPoint(route,t){
 }
 function rideLine(dt){
  let way=travelLegs[service][leg],len=way.len
+ let moved=0,depth=0
  if(rest>0){
+ coachSpeed=0
  if(ride&&queued&&now-aboardAt>1.55)disembark()
  rest-=dt
  }else{
- let speed=min(19,6+Math.sqrt(max(0,min(travel,len-travel)))*3.25)
- let dx=min(len-travel,speed*dt);travel+=dx
+ // Brake earlier on ice using the remaining stopping distance v²/(2a).
+ const road=nature.sample(bus.position.x,bus.position.z)
+ depth=road.depth
+ const slick=limit(road.ice/.018+road.water*9+depth*1.3,0,1)
+ const brake=3.6-2*slick,accel=2.65-1.05*slick
+ const target=min(19-2*slick,Math.sqrt(2*brake*max(0,len-travel)))
+ const speed=coachSpeed+limit(target-coachSpeed,-brake*dt,accel*dt)
+ let dx=min(len-travel,(coachSpeed+speed)*.5*dt);travel+=dx
+ coachSpeed=speed;moved=dx
  for(let tire of tires)tire.rotation.x+=dx/.62
  if(travel>=len-.001){
- leg=(leg+1)%lines[service].length;station=lines[service][leg];travel=0;rest=2.6
+ leg=(leg+1)%lines[service].length;station=lines[service][leg];travel=0;rest=2.6;coachSpeed=0
  if(ride&&((station===15&&boardChoice<0)||station===boardChoice))queued=true
  way=travelLegs[service][leg]
  }}
  let [x,z]=busPoint(way,travel),[a,b]=busPoint(way,travel-2),[u,v]=busPoint(way,travel+2)
- bus.position.set(x,.065,z)
+ bus.position.set(x,.065+(nearBridge(x,z)?0:limit(nature.sample(x,z).depth-.025,0,.13)),z)
  let dir=atan2(u-a,v-b)
  bus.rotation.y+=atan2(sin(dir-bus.rotation.y),cos(dir-bus.rotation.y))*min(1,dt*10)
+ // Keep a remote bus from evicting the player's local footprints.
+ if(moved>0&&depth>.001&&(ride||D(x,z)<135)){
+  const s=sin(bus.rotation.y),c=cos(bus.rotation.y),n=Math.ceil(moved/.24)
+  for(let j=0;j<n;j++)for(let side of [-1,1]){
+   const back=2.66+j*moved/n
+   const tx=x+c*side*1.34-s*back,tz=z-s*side*1.34-c*back
+   if(!nearBridge(tx,tz))nature.track(tx,tz,.22,.86)
+  }
+ }
+ wheelSnow(dt,depth)
  if(ride){p.x=x;p.z=z;p.vx=p.vz=0}
 }
 function updateBus(dt){

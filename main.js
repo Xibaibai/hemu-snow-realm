@@ -1,3 +1,9 @@
+import {createNature} from './nature.js'
+import {createNaturalIce} from './natural-ice.js'
+import {updateWinterWeather} from './winter-assets.js'
+import {createSnowRenderer} from './snow-render.js'
+import {traction} from './traction.js'
+import {createVillagePhysics} from './village-physics.js'
 import {isTouch,initTouch} from './touch.js'
 import atlas42 from './hemumap.json'
 import {landmarkModel} from './landmarks.js'
@@ -20,6 +26,9 @@ import fire from './Fire.wav'
 import bolt from './Storm.wav'
 import slash from './Slash.wav'
 const {PI,sin,cos,hypot,atan2,abs,max,min}=Math,rand=rng(89),V=vec,A=PI/2
+const nature=createNature((x,z)=>height(x,z)-limit((8.2-riverAt(x,z))*.62,0,1.2))
+const snowRender=createSnowRenderer(T,nature)
+let naturalIce,villagePhysics,simReady=false,lastSave=0
 const scene=new T.Scene,cam=new T.PerspectiveCamera(34,1,.15,125),r=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:false,preserveDrawingBuffer:!!window.capture})
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
 let touchUpdate,phoneRatio=1,phoneScale=1
@@ -72,7 +81,7 @@ function house(x,z,angle,w,h,d,id){
  mat.transparent=true;obj.material=mat
  obj.scale.set(w/6,(h+w*.32)/6.9,d/7);gp.add(obj)
  mat.userData.base=1;obj.userData.base=1
- models.push({p:gp,x,z,angle,w,d,top:h+w*.32,fade:1})
+ models.push({name,p:gp,x,z,angle,w,d,top:h+w*.32,fade:1})
  walls.push({x,z,angle,w:w/2+.29,d:d/2+.39})
 
 }
@@ -131,7 +140,7 @@ function paving(image){
  let profile=blend?(abs(x)<abs(z)?laneHeight(x,z):laneHeight(z,x)):0
  attr.setY(i,blend*max(.006,.053+profile*.77)+(1-blend)*min(1,max(0,min(abs(z-24),abs(x+32))-2.55))*.15*min(1,max(0,snowAt(x*32+1024,z*32+1024)/1.4))*(.84+.16*sin(x*2+z)))}
  geo.computeVertexNormals()
- let m=mesh(scene,geo,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.21}),OX,0,OZ);m.castShadow=false;winterPaving(m.material)
+ let m=mesh(scene,geo,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.21}),OX,0,OZ);m.castShadow=false;winterPaving(m.material);snowRender.surface(m.material,'plaza')
 }
 const p={x:0,z:2,vx:0,vz:0,face:2.92,air:0,flash:0},state={p,height:b=>floorAt(b.x,b.z),surface:a=>(onSheet(a)||frozen42(a.x,a.z))?'ice':waterDepth(a.x,a.z)>.06?'water':''}
 let cat,now=0,angle=0,zoom=26,pitch=.70,drag=null,focus=V(0,2.8,2),cool=0,mode='r',modeTime=-9,aim=V(0,0,-1),animals=[],pool=[],keys=new Set
@@ -140,7 +149,7 @@ function wolves(){
  for(let [i,b]of animals.entries()){b.x=[-2.6,0,2.6][i];b.z=-3;b.hp=4;b.dead=0;b.stun=0;b.flash=0;b.face=0}
 }
 function cast(k){
- if(battle||ride||contest||cool>0)return
+ if(battle||ride||contest||cool>0||p.fallen)return
  if(k!=='j')mode=k
  cool=k==='j'?.41:1.46
  p.action={k,age:0,duration:k==='j'?.4:.71,hit:k==='j'?.135:.275,combo:0}
@@ -192,13 +201,13 @@ onpointermove=e=>{
  else pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
 }
 onpointerup=e=>{if(e.pointerType==='mouse')drag=null}
-function ok(x,z,pad=0){return inWorld(x,z)&&!blocked42(x,z,pad)&&canCross(x,z)}
+function ok(x,z,pad=0){return inWorld(x,z)&&!villagePhysics?.blocks(x,z,pad)&&!blocked42(x,z,pad)&&canCross(x,z)}
 function waterDepth(x,z){
  if(nearBridge(x,z)||frozen42(x,z)||riverAt(x,z)>8.2||z< -1510||z>192)return 0
  let bed=height(x,z)-.065-limit((8.2-riverAt(x,z))*.62,0,1.2)
- return max(0,WATER_Y-bed)
+ return max(0,WATER_Y+nature.rise-bed)
 }
-function waterWalk(x,z){return inWorld(x,z)&&!blocked42(x,z,0)&&(canCross(x,z)||waterDepth(x,z)>.035)}
+function waterWalk(x,z){return inWorld(x,z)&&!villagePhysics?.blocks(x,z)&&!blocked42(x,z,0)&&(canCross(x,z)||waterDepth(x,z)>.035)}
 const lights=[0,1,2,3,4].map(()=>{let l=new T.PointLight(0xff9f49,0,8,1.6);scene.add(l);return l})
 const gem=new T.OctahedronGeometry(1),colors={r:0x55deff,f:0xff5b10,t:0x9c68ff,j:0xe1fbff}
 function shot(x,z,q,start,len,small,k){
@@ -213,7 +222,7 @@ function shot(x,z,q,start,len,small,k){
 }
 function vfx(){
  if(battle){impact(p.action.k);return}
- if(p.action.k==='r'){iceWave();riverSpell()}
+ if(p.action.k==='r'){nature.spell('r',p.x,p.z,5);iceWave();riverSpell()}
  if('ftuio'.includes(p.action.k)){unleash(p.action.k);return}
  let origin=V(p.x,0,p.z),q=p.face,k=p.action.k
  for(let i=-3;i<=3;i++){
@@ -253,27 +262,34 @@ function updateFx(){
 function step(dt){
  if(!$('chart').hidden||$('settingsPanel').open)return;if(battle?.pause||battle?.end)return;if(battle?.freeze>0){let gap=min(dt,battle.freeze);battle.freeze-=gap;dt-=gap;if(dt<.00001)return}now+=dt;cool-=dt;track(dt);if(battle)fight(dt)
  let x=+keys.has('d')-keys.has('a'),z=+keys.has('s')-keys.has('w'),l=(keys.has('shift')?8.2:5.4)/max(1,hypot(x,z)),s=sin(angle),c=cos(angle)
- if(!battle&&!contest&&!ride&&!lift)l*=powderSpeed()*snowPace();if(lift||ride||contest||battle&&(battle.end||p.down||p.roll)){x=z=0;l=0}let m=p.action
+ const walking=!battle&&!contest&&!ride&&!lift
+ const ground=nature.sample(p.x,p.z)
+ if(onSheet(p)||frozen42(p.x,p.z)){ground.ice=.03;ground.depth=0}
+ const footing=traction(p,cat,dt,ground,walking,floorAt,x*c+z*s,z*c-x*s)
+ if(footing.started){toast('脚下一滑！冰面上慢行，缓慢转向');nature.track(p.x,p.z,.43,1)}
+ if(footing.fallen){x=z=0;l=0}
+ if(walking)l*=powderSpeed()*(progress.warm>now?.5+.5*footing.speed:footing.speed)
+ if(lift||ride||contest||battle&&(battle.end||p.down||p.roll)){x=z=0;l=0}let m=p.action
  if(m){l*=.32;m.age+=dt;if(!m.cast&&m.age>m.hit){m.cast=true;vfx()}if(m.age>m.duration)p.action=null}
  if(m?.advance){
  let t=min(1,m.age/m.hit),dist=m.advance*t*t*(3-2*t),delta=dist-(m.moved||0)
  let ax=p.x+sin(p.face)*delta,az=p.z+cos(p.face)*delta;if(ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
  }
- let grip=(onSheet(p)||frozen42(p.x,p.z))&&!p.air&&!p.roll&&!p.down?(x||z?5.6:2.25):19
+ let grip=walking?footing.grip:(onSheet(p)||frozen42(p.x,p.z))&&!p.air&&!p.roll&&!p.down?(x||z?5.6:2.25):19
  let follow=1-Math.exp(-grip*dt);if(!ride&&!lift&&!contest)surfaceMotion(dt)
  p.vx+=((x*c+z*s)*l-p.vx)*follow;p.vz+=((z*c-x*s)*l-p.vz)*follow
  let wet=waterDepth(p.x,p.z)
  if(wet>0&&!ride&&!lift&&!contest){
   // Drag and a weak current along the river tangent.
   let drag=1-Math.exp(-dt*min(5,wet*5)),flow=riverX(p.z+.5)-riverX(p.z-.5)
-  p.vx+=(flow*.42-p.vx)*drag;p.vz+=(.42-p.vz)*drag
+  p.vx+=(flow*.42-p.vx)*drag;p.vz+=(.42+nature.rise*3-p.vz)*drag
  }
  if(!m&&(x||z))p.face=atan2(p.vx,p.vz)
  if(battle&&onIce(p)) {p.vx=p.vx*.35+(battle.slideX||0)*.65;p.vz=p.vz*.35+(battle.slideZ||0)*.65}
  if(battle){battle.slideX=p.vx;battle.slideZ=p.vz}
  if(waterWalk(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
  if(waterWalk(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
- riverWater?.tick(dt,now,p,!ride&&!lift&&!contest&&waterDepth(p.x,p.z)>.06)
+ riverWater?.tick(dt,now,p,!ride&&!lift&&!contest&&waterDepth(p.x,p.z)>.06,nature.rise)
  focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:2.8)+floorAt(p.x,p.z)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
  if(battle)focus.lerp(V((p.x+battle.b.x)*.36,1.15,-64+(p.z+65)*.4+(battle.b.z+65)*.34),1-Math.exp(-6*dt))
  cam.position.copy(focus).add(V(s*cos(pitch),sin(pitch),c*cos(pitch)).multiplyScalar(zoom))
@@ -285,7 +301,11 @@ function step(dt){
  }
  lamps.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus))
  for(let j=0;j<2;j++){lights[j+3].position.copy(lamps[j]);lights[j+3].intensity=(12+19*climate.dark)+sin(now*5+j);lights[j+3].color.set(0xff9e3d)}
- winterTick(dt);lifeTick(dt);tickAtlas(dt);tickWaves(dt);cat.update(state,now,dt);for(let f of locals)f(now,p)
+ winterTick(dt)
+ naturalIce.update(dt,nature,p)
+ updateWinterWeather(dt,nature,p.x,p.z,walking?hypot(p.vx,p.vz):0)
+ villagePhysics.update(dt,nature,p)
+ lifeTick(dt);tickAtlas(dt);tickWaves(dt);cat.update(state,now,dt);for(let f of locals)f(now,p)
  updateFx();tickElements(dt);if(battle)paintDuel(dt);mixLamps()
  for(let b of animals){b.stun=max(0,b.stun-dt);b.dead=max(0,b.dead-dt);b.flash=max(0,b.flash-dt);b.model.update(b,state,now,dt);b.model.root.visible=!!(b.hp>0||b.dead)}
  
@@ -314,6 +334,10 @@ async function init(){
  
  for(let j=0;j<3;j++)animals.push({model:wolf(scene),x:0,z:0,hp:0,face:0,vx:0,vz:0,wind:0,leap:0,flash:0,air:0,dead:0,stun:0})
  guardian=wolf(scene,true);buildRange();villageLife();finishWinter(scene,grove,tint37);finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit()
+ naturalIce=createNaturalIce(T,scene,riverX,nearBridge,WATER_Y)
+ villagePhysics=createVillagePhysics(T,scene,models,lamps,lanterns)
+ for(const m of [...buildings42,...models])nature.shelter(m.x,m.z,min(12,m.w+4))
+ restoreEnvironment()
  if(isTouch)touchUpdate=initTouch({
   canvas:r.domElement,keys,
   press:key=>window.dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true})),
@@ -324,13 +348,16 @@ async function init(){
  function draw(dt){
   step(dt)
   if(touchUpdate)touchUpdate(battle?(battle.end?'end':battle.pause?'pause':'fight'):contest?(contest.wild?'wild':'ski'):ride?'ride':lift?'lift':$('hint').textContent.startsWith('乘 ')?'bus':'walk')
-  renderAlpine()
+  snowRender.update(p.x,p.z);renderAlpine()
  }
  draw(.016)
  prepareSpells()
+ simReady=true
+ addEventListener('pagehide',saveEnvironment)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)saveEnvironment()})
  document.querySelector('#load').remove()
  if(saveWarning)toast(saveWarning)
- window.probe={winterArt,atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
+ window.probe={nature,naturalIce,saveEnvironment,villagePhysics,winterArt,atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
  Object.assign(window.probe,{riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
  if(!window.capture){let last=performance.now();function frameLoop(t){tunePhone((t-last)/1000);draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}
 }

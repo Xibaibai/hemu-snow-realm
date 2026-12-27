@@ -126,7 +126,8 @@ function waterSpray(scene){
   pts.push({x:p.x+Math.cos(a)*.20,z:p.z+Math.sin(a)*.20,y:WATER_Y+.025,
    vx:Math.cos(a)*sp+p.vx*.13,vz:Math.sin(a)*sp+p.vz*.13,vy:1.0+rand()*2.6,life:.34+rand()*.36})
  }}
- return (dt,p,wet)=>{
+ return (dt,p,wet,rise)=>{
+  obj.position.y=rise
   clock+=dt;if(wet&&!wasWet)emit(p,24)
   if(wet&&Math.hypot(p.vx,p.vz)>.8&&clock>.10){emit(p,4);clock=0}
   wasWet=wet
@@ -141,13 +142,13 @@ export function makeWater(scene,points,riverX){
  const profile=makeRiverProfile(points),sim=new ShallowWaves(),group=new T.Group(),spray=waterSpray(scene);scene.add(group)
  const causticData=new Uint8Array(CAUSTIC_N*CAUSTIC_N*4),caustic=new T.DataTexture(causticData,CAUSTIC_N,CAUSTIC_N,T.RGBAFormat)
  caustic.wrapS=caustic.wrapT=T.RepeatWrapping;caustic.minFilter=caustic.magFilter=T.LinearFilter;caustic.needsUpdate=true
- const uniforms={uTime:{value:0},uSim:{value:sim.texture},uOrigin:{value:new T.Vector2()},uSun:{value:new T.Vector3(0,1,0)},uDay:{value:1},uFog:{value:new T.Color()},uDensity:{value:0},uSky:{value:null},uHasSky:{value:0},uColor:{value:null},uDepth:{value:null},uVP:{value:new T.Vector2(1,1)},uRef:{value:0},uSteps:{value:8},uNear:{value:.15},uFar:{value:530},uProjection:{value:new T.Matrix4()},uProfile:{value:profile.tex},uBounds:{value:new T.Vector4(profile.lo,profile.hi,profile.xmin,profile.span)}}
+ const uniforms={uRise:{value:0},uTime:{value:0},uSim:{value:sim.texture},uOrigin:{value:new T.Vector2()},uSun:{value:new T.Vector3(0,1,0)},uDay:{value:1},uFog:{value:new T.Color()},uDensity:{value:0},uSky:{value:null},uHasSky:{value:0},uColor:{value:null},uDepth:{value:null},uVP:{value:new T.Vector2(1,1)},uRef:{value:0},uSteps:{value:8},uNear:{value:.15},uFar:{value:530},uProjection:{value:new T.Matrix4()},uProfile:{value:profile.tex},uBounds:{value:new T.Vector4(profile.lo,profile.hi,profile.xmin,profile.span)}}
  const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:`
- uniform float uTime;uniform sampler2D uSim;uniform vec2 uOrigin;
+ uniform float uRise;uniform float uTime;uniform sampler2D uSim;uniform vec2 uOrigin;
  varying vec3 vWorld;varying vec3 vView;varying vec2 vXZ;
  ${waveGL}
  vec3 localWave(vec2 p){vec2 uv=(p-uOrigin)/20.;float e=smoothstep(0.,.10,min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y)));return (texture2D(uSim,clamp(uv,0.,1.)).rgb-.5)*vec3(1.2,3.,3.)*e;}
- void main(){vXZ=position.xz;vec3 w=wavesAt(vXZ,uTime)+localWave(vXZ);vWorld=vec3(position.x,${WATER_Y}+w.x,position.z);vec4 v=viewMatrix*vec4(vWorld,1.);vView=v.xyz;gl_Position=projectionMatrix*v;}`,
+ void main(){vXZ=position.xz;vec3 w=wavesAt(vXZ,uTime)+localWave(vXZ);vWorld=vec3(position.x,${WATER_Y}+uRise+w.x,position.z);vec4 v=viewMatrix*vec4(vWorld,1.);vView=v.xyz;gl_Position=projectionMatrix*v;}`,
  fragmentShader:`
  uniform float uTime,uDay,uDensity,uHasSky,uRef,uSteps,uNear,uFar;uniform vec3 uSun,uFog;
  uniform sampler2D uSim,uSky,uColor,uDepth,uProfile;uniform vec2 uOrigin,uVP;uniform vec4 uBounds;uniform mat4 uProjection;
@@ -220,9 +221,10 @@ export function makeWater(scene,points,riverX){
  }
  let target=null,lastTrace=-Infinity,lastQuality=-1,acc=new Float32Array(CAUSTIC_N**2),light=new T.Vector3()
  const viewFrustum=new T.Frustum(),viewProjection=new T.Matrix4()
- function tick(dt,time,p,wet){
+ function tick(dt,time,p,wet,rise=0){
+  uniforms.uRise.value=rise
   uniforms.uTime.value=time
-  spray(dt,p,wet)
+  spray(dt,p,wet,rise)
   if(wet||Math.abs(p.x-riverX(p.z))<24){sim.advance(dt,p.x,p.z,wet,p.vx,p.vz);uniforms.uOrigin.value.set(...sim.origin)}
   else {sim.lastWet=false;sim.lastX=p.x;sim.lastZ=p.z}
  }

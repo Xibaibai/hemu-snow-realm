@@ -191,8 +191,9 @@ export function hero(scene){
     const tw=facing*(1-Math.exp(-(attack?37:18)*dt))
     yaw+=tw
     turn+=(clamp(facing,-1.32,1.32)-turn)*(1-Math.exp(-dt*14))
-    const surface=g.surface(p),movingFast=sat(moving/5.6),slip=surface==='ice',wade=surface==='water'
-    const next=movingFast*(slip?.36:wade?.67:1)*(attack?.32:1)
+    const footing=p.footing,sit=footing?.sit||0,flail=footing?.flail||0,push=footing?.push||0
+    const surface=g.surface(p),movingFast=sat(moving/5.6),slip=surface==='ice'||footing?.ice>.55,wade=surface==='water'
+    const next=p.fallen?0:movingFast*(slip?.36:wade?.67:1)*(attack?.32:1)
     stop=stop*Math.exp(-14*dt)+Math.max(0,run-next)*dt*6
     run+=(next-run)*(1-Math.exp(-dt*17))
     const velYaw=Math.atan2(p.vx,p.vz)
@@ -207,38 +208,60 @@ export function hero(scene){
     const pose=sample(m,dt,moving,turn),mix=pose.weight
     const twist=pose[3]
     const rollCurl=p.roll?sin(PI*p.roll/.39):0
-    const centerY=pose[0]-.19*rollCurl+.073*run*(pulse+.66)+breath*.014-.16*swoop-stop*.14
+    const centerY=pose[0]-.19*rollCurl+.073*run*(pulse+.66)+breath*.014-.16*swoop-stop*.14-.31*sit-.065*push
     root.position.set(p.x,g.height(p)+p.air,p.z)
     root.rotation.y=yaw;if(p.roll){let u=1-p.roll/.39;root.rotation.x=PI*2*ease(u);root.rotation.z=.36*sin(PI*u);root.position.y+=.91*(1-cos(root.rotation.x))}else if(p.down){root.rotation.x=-1.37*sat(p.down*5);root.position.y+=.28*sat(p.down*5)}
     root.scale.setScalar(.95)
     body.position.set(.035*run*motion,centerY,.082*run+pose[1])
     body.rotation.set(pose[2]+.226*run+.62*swoop-.35*flinch+(wade?.17:0),twist-.165*motion*run,.072*motion*run-.255*turn-.23*swoop+pose[4],'YXZ')
     head.rotation.set(-.217+.038*breath-.184*run-.58*pose[2]-.28*swoop,-twist*.65+.088*sin(t*1.6)*(1-run)+turn*.29,.04*sin(t*2.21)+.14*turn+.09*flinch)
+    if(p.fallen){
+      body.rotation.x+=-.62*sit-.33*flail+.68*push
+      body.rotation.z+=footing.side*(.24*flail+.09*sit)
+      head.rotation.x+=.42*sit-.27*push
+    }
+    // Sample each planted sole in world space before solving its knee.
+    const ground=footing?.height&&!p.air&&!wade?footing.height:null
+    const floor=ground?ground(p.x,p.z):0,cy=cos(yaw),sy=sin(yaw)
     const blink=Math.max(0,1-Math.abs((t+1.13)%3.11-1.56)*16)
     for(let i=0;i<2;i++){
         const s=i?1:-1
         ears[i].rotation.x=-.28*run+.077*sin(4*t+i)+.23*prep-.37*flinch-.25*swoop
         ears[i].rotation.z=s*(.046*sin(t*3+i*2)-.06-.269*flinch)
-        eyes[i].scale.y=1-.914*Math.max(blink,flinch*.78)
+        eyes[i].scale.y=1-.914*Math.max(blink,flinch*.78,flail)
         const a=phase+i*PI,q=cos(a),lift=Math.max(0,sin(a))
         const lateral=(s*(.198+prep*.085+strike*.095+swoop*.091))
         const fwd=-q*.423*run+s*.123*rollCurl,side=sin(velYaw-yaw)*fwd
         const pitch=run*(.38*Math.max(0,q)-.94*lift)
         const foot=boot[i].set(lateral+side,.104+lift*run*.284+Math.max(0,s*.109)*swoop,cos(velYaw-yaw)*fwd+s*(strike*.265-prep*.145)*sign+s*swoop*.39)
+        foot.z+=sit*(.47+s*.04)-push*.07
+        foot.y+=flail*(.16+s*.06)+lift*run*(footing?.depth||0)*.14
+        let slope=0
+        if(ground){
+          const x=p.x+.95*(foot.x*cy+foot.z*sy),z=p.z+.95*(foot.z*cy-foot.x*sy)
+          const toe=ground(x+.13*sy,z+.13*cy),heel=ground(x-.13*sy,z-.13*cy)
+          foot.y+=clamp(((toe+heel)*.5-floor)/.95,-.11,.15)
+          slope=clamp(Math.atan2(heel-toe,.26),-.43,.43)*(1-lift*run)
+        }
         legs[i].paw.position.copy(foot)
-        legs[i].paw.rotation.set(pitch,s*.154+twist*.35,0)
+        legs[i].paw.rotation.set(pitch+slope-.71*sit,s*.154+twist*.35,0)
         joint(legs[i].bones,vec(s*.165,centerY+.046,body.position.z),foot,vec(s*.41,0,1),.292)
         const origin=vec(s*.308,.419,.034).applyQuaternion(body.quaternion).add(body.position)
         const hand=arms[i].hand.position
         hand.set((.46-.22*rollCurl+(wade?.09:0))*s,.718+run*.112+.028*breath,.256+.296*run*q+.22*rollCurl)
         const j=i?5:8
         hand.lerp(vec(pose[j],pose[j+1],pose[j+2]),mix)
+        hand.lerp(vec(s*.49,.128,-.26),sit)
+        hand.lerp(vec(s*.71,1.08,.16),flail)
+        hand.lerp(vec(s*.39,.19,.33),push)
         hand.sub(origin).clampLength(0,.59).add(origin)
         joint(arms[i].bones,origin,hand,vec(s*.68,-1,-1),.289)
     }
     let az=.98+.1*breath+.97*run,el=.52+.067*sin(t*2.41)+.13*run*motion
     if(dash){az+=swoop*1.37;el-=swoop*.43}
     az+=(pose[11]-az)*mix;el+=(pose[12]-el)*mix
+    az+=(1.48-az)*sit
+    el+=.29*flail
     blade.pivot.quaternion.setFromUnitVectors(yaxis,vec(sin(az)*cos(el),sin(el),cos(az)*cos(el)))
     blade.gleam.material.opacity=.52+strike*.91+.17*sin(t*5.1)
     for(let i=0;i<11;i++){

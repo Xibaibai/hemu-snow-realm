@@ -53,7 +53,7 @@ function nearBridge(x,z){
 function canCross(x,z){return riverAt(x,z)>6.4||nearBridge(x,z)||frozen42(x,z)}
 function buildLand(){
  const random=rng(743),m=snowMat()
- riverWater=makeWater(scene,atlas42.water,riverX);wetShoreMaterial(m,riverWater)
+ riverWater=makeWater(scene,atlas42.water,riverX);wetShoreMaterial(m,riverWater);snowRender.surface(m,'ground')
  for(let i=-1960;i<200;i+=120)for(let j=-1560;j<240;j+=120){
  let g=new T.PlaneGeometry(120,120,60,60).rotateX(-A).translate(i+60,0,j+60),a=g.attributes.position,colors=[]
  for(let t=0;t<a.count;t++){
@@ -101,7 +101,8 @@ function buildLand(){
  }
  }
  }}
- gravel.mesh(scene).castShadow=false
+ let road=gravel.mesh(scene)
+ road.material=snowRender.surface(road.material,'road');road.castShadow=false
  for(let [x,z,name,a,L] of crossings){
  let root=group(scene,x,0,z);root.rotation.y=a
  let b=new Form,l=L*.5+3

@@ -11,7 +11,34 @@ const cycle=[
 const climate={hour:8.1,dark:.9,snow:.25,cover:.08,mode:0,rate:1/24,prints:0}
 const uCover={value:0},uNight={value:0},uTime={value:0},uSnow={value:0}
 const seasons=[8,13,17,18.8,22],forecast=['自动','晴','小雪','大雪','风雪']
-function advance(){climate.hour=seasons.find(x=>x>climate.hour+.08)??8}
+function skipWeather(target,nextDay=false){
+ if(climate.mode)climate.snow=[0,0,.28,.7,1][climate.mode]
+ let hours=nextDay?24-climate.hour+target:(target-climate.hour+24)%24||24
+ while(hours>1e-7){
+  const h=min(.25,hours)
+  climate.hour=(climate.hour+h)%24
+  nature.advance(h,climate.hour,climate.snow)
+  naturalIce.update(0,nature,p)
+  hours-=h
+ }
+ climate.hour=target
+}
+function advance(){skipWeather(seasons.find(x=>x>climate.hour+.08)??8)}
+const environmentKey='hemu.nature.1'
+function saveEnvironment(){
+ if(!simReady)return
+ try{localStorage.setItem(environmentKey,JSON.stringify({state:nature.save(),river:naturalIce.save(),hour:climate.hour,mode:climate.mode}))}
+ catch{if(!saveWarning){saveWarning='环境痕迹无法保存';toast(saveWarning)}}
+}
+function restoreEnvironment(){
+ try{
+  const data=JSON.parse(localStorage.getItem(environmentKey)||'null')
+  if(!data)return
+  if(!Number.isFinite(data.hour)||data.hour<0||data.hour>=24||!Number.isInteger(data.mode)||data.mode<0||data.mode>4||!nature.restore(data.state))throw Error()
+  climate.hour=lastHour=data.hour;climate.mode=data.mode;climate.snow=nature.air.snow
+  if(!naturalIce.restore(data.river))throw Error()
+ }catch{saveWarning='部分环境记录损坏，已使用默认值'}
+}
 function weatherChange(){climate.mode=(climate.mode+1)%5}
 function winterPaving(mat){
  mat.onBeforeCompile=sh=>{
@@ -20,8 +47,8 @@ function winterPaving(mat){
  float amount=smoothstep(.04,1.04,cover+.27*sin(vMapUv.x*23.)*sin(vMapUv.y*31.)+.16*diffuseColor.g);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.87,1.),amount*.89);`)
  }}
-const homes=[],steps=[],lanterns=[],wr=rng(184),C=x=>new T.Color(x)
-let prevX=0,prevZ=2,depth=0,printIndex=0
+const homes=[],lanterns=[],wr=rng(184),C=x=>new T.Color(x)
+let prevX=0,prevZ=2,printIndex=0
 const fill=new T.PointLight(0xffddad,9,6,1.6)
 const stamps=[[...sites[3].slice(0,2),'晨光观景台',()=>climate.hour>=6&&climate.hour<10],[...sites[5].slice(0,2),'蓝调禾木桥',()=>climate.hour>=18&&climate.hour<20],[...sites[8].slice(0,2),'雪落河西',()=>climate.snow>.56]]
 function stamp(){
@@ -56,7 +83,7 @@ function winterInit(){
  for(let o of models){
  let {p:b,w,d,top}=o
  const pane=b.children.find(m=>m.material.isMeshBasicMaterial&&!m.material.map)
- let source=b.localToWorld(V(-.26*w,top+1.35,-.24*d))
+ let source=b.localToWorld(V(-.215*w,top+.42,-.16*d))
  let smoke=Array.from({length:7},()=>{let s=new T.Sprite(new T.SpriteMaterial({map:haze,transparent:true,depthWrite:false}));scene.add(s);return s})
  let halo=[]
  for(let sign of [-1,1]){
@@ -75,9 +102,6 @@ function winterInit(){
  lanterns.push([bulb,glow(scene,x,y-.08,z,1.05,0xff942e,.5)])
  }
  for(let x of [-7,7])box(scene,oak,OX+x,2.36,OZ-2.66,.1,4.72,.1)
- for(let i=0;i<145;i++){
- let o=mesh(scene,ball,new T.MeshBasicMaterial({color:0x415982,transparent:true,depthWrite:false}),0,0,0)
- o.castShadow=false;o.visible=false;steps.push(o)}
  for(let [i,[x,z,a,b]] of [[-3,11,-3,0],[2,1,2,18],[-38,.8,-65,.8],[-66,53,-37,53],[27,-45,45,-45],[54,-31,54,-47],[-64,-1,-103,-1]].entries()){
  const length=hypot(a-x,b-z),speed=1.7+i%3*.23
  let n={id:['kitty','puppy','fox','bunny'][i%4],h:1.64,phase:i,stride:0,walk(t,n){
@@ -104,9 +128,15 @@ function winterTick(dt){
  const mix=j=>a[j]+f*(b[j]-a[j]),tint=j=>C(a[j]).lerp(C(b[j]),f)
  let power=[.37+.36*sin(now*.053),0,.28,.7,1][c.mode]
  c.snow+=(power-c.snow)*(1-Math.exp(-dt*1.35))
- let s=c.snow,dark=c.dark=mix(7),wind=.18+s*s*5
- depth+=dt*(s+.045);c.cover=limit(c.cover+dt*(s*s*.063-.008*(1-dark)),0,1)
- uCover.value=c.cover;uTime.value=now;uNight.value=dark;uSnow.value=s
+ nature.tick(dt,c)
+ const {windX:wind,windZ,temp}=nature.air
+ let s=c.snow,dark=c.dark=mix(7)
+ if(now-lastSave>45){lastSave=now;saveEnvironment()}
+ const local=nature.sample(p.x,p.z)
+ $('conditions').textContent=temp.toFixed(1)+'°C · 积雪 '+Math.round(local.depth*100)+' cm · 风 '+hypot(wind,windZ).toFixed(1)+' m/s'+(local.ice>.005&&local.depth<.04?' · 路滑':'')
+ // A continuous 3.5 cm blanket hides the substrate. Track depth stays local.
+ c.cover=limit(nature.baseDepth/.035,0,1)
+ uCover.value=limit((nature.baseDepth-.025)/.12,0,1);uTime.value=now;uNight.value=dark;uSnow.value=s
  let mins=Math.floor(h*60),time=String(Math.floor(mins/60)).padStart(2,'0')+'∶'+String(mins%60).padStart(2,'0')
  $('hour').textContent=time+'  '+(h<5||h>20?'星夜':h<9?'晨曦':h<16?'白昼':h<18?'夕照':'蓝调')+(isTouch?'':'  N')
  $('weather').textContent=(c.mode?forecast[c.mode]:'自动 · '+(s<.1?'晴':s<.45?'小雪':'大雪'))+(isTouch?'':'  C')
@@ -124,7 +154,7 @@ function winterTick(dt){
  for(let j=0;j<7;j++){
  let el=smoke[j];el.visible=near&&o.fade>.5;if(!el.visible)continue
  let u=(now*.224+j/7+seed)%1
- el.position.copy(source).add(V(u*(wind*2+sin(now+seed*17+u*4)),u*5,.44*sin(now+u*5)))
+ el.position.copy(source).add(V(u*(wind*2+sin(now+seed*17+u*4)),u*5,u*windZ*2+.44*sin(now+u*5)))
  el.scale.setScalar(1+4*u);el.material.color.set(0xa0afca).lerp(C(0xffdbbc),1-dark)
  el.material.opacity=.28*(1-u)*min(1,u*9)
  }}
@@ -137,19 +167,25 @@ function winterTick(dt){
  let oldCount=spindrift.userData.active||0
  for(let j=0;j<count;j++){
  if(j>=oldCount){v.setXYZ(j,rand()*56-28,rand()*30-5,rand()*56-28);continue}
- let x=v.getX(j)+spindrift.userData.dx+dt*(wind+.61*sin(now+j)),y=v.getY(j)-dt*(1.4+j%5*.49+s),z=v.getZ(j)+spindrift.userData.dz
+ let x=v.getX(j)+spindrift.userData.dx+dt*(wind+.61*sin(now+j)),y=v.getY(j)-dt*(1.4+j%5*.49+s),z=v.getZ(j)+spindrift.userData.dz+dt*windZ
  v.setXYZ(j,x>28?x-56:x< -28?x+56:x,y< -5?25:y,(z>28?z-56:z< -28?z+56:z)+dt*.21*cos(now+j))}
  spindrift.userData.active=count;if(count)v.needsUpdate=true
+ for(const person of people){
+  if(!Number.isFinite(person.x)||D(person.x,person.z)>32)continue
+  if(person.printX===undefined||hypot(person.x-person.printX,person.z-person.printZ)>.47){
+   person.printX=person.x;person.printZ=person.z
+   if(person.speed>.1&&nature.sample(person.x,person.z).depth>.006)nature.track(person.x,person.z,.13,.64)
+  }
+ }
  let dx=p.x-prevX,dz=p.z-prevZ,l=hypot(dx,dz)
  if(l>(.48)){
  if(l<2&&!ride&&!contest&&riverAt(p.x,p.z)>7){
- let o=steps[printIndex++%steps.length],q=atan2(dx,dz),offset=contest?0:printIndex%2?.145:-.145
+ let q=atan2(dx,dz),offset=++printIndex%2?.145:-.145
  let x=p.x+offset*cos(q),z=p.z-offset*sin(q)
- o.position.set(x,height(x,z)+(abs(x-OX)<32&&abs(z-OZ)<32?.16:.071),z)
- o.rotation.set(0,q,x>66?.398:0,'ZXY')
- o.scale.set(contest?.21:.105,.013,contest?.54:.165)
- o.visible=true;o.userData.depth=depth;c.prints++
+ if(!lift&&!p.air&&!p.fallen&&nature.sample(x,z).depth>.004){
+  nature.track(x,z,.155,.92);nature.track(x+.1*sin(q),z+.1*cos(q),.115,.84);c.prints++
+ }
  }
  prevX=p.x;prevZ=p.z}
- for(let o of steps)if(o.visible){o.material.opacity=.56*max(0,1-(depth-o.userData.depth)/10);if(o.material.opacity===0)o.visible=false}
+
 }

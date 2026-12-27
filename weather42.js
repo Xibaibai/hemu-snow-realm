@@ -1,6 +1,7 @@
 // River spells alter both the visible surface and walkability. Expired ice yields a safe bank return.
 const flow42={floes:[],charge:0,boost:0,bank:null,steam:[],gust:0}
-function frozen42(x,z){
+function frozen42(x,z){return magicIce(x,z)||!!naturalIce?.solid(x,z)}
+function magicIce(x,z){
  return flow42.floes.some(o=>o.life>0&&abs(o.z-z)<2.2&&abs(x-o.start)<o.length*min(1,o.age*1.38)+.45&&abs(x-o.end)<o.length+.45)
 }
 function riverSpell(){
@@ -26,13 +27,17 @@ function cloud42(x,z){
  o.material.map=vapor37??=coldMist();flow42.steam.push({o,life:1.5+i%5*.14})
  }}
 function weatherSpell(e){
+ if(simReady){
+  nature.spell(e.k,e.x,e.z,e.r)
+  if(e.k==='f'||e.k==='i')naturalIce.heat(e.x,e.z,e.r,.15)
+ }
  if(e.k==='u'&&!battle){flow42.gust=.54;flow42.dx=sin(p.face);flow42.dz=cos(p.face)}
  if(e.k==='f'){
  let melted=false
  for(let o of flow42.floes)if(abs(o.z-e.z)<6&&abs(e.x-riverX(o.z))<15){o.life=min(o.life,.68);melted=true}
- if(melted||banks.some(b=>hypot(e.x-b.x,e.z-b.z)<e.r))cloud42(e.x,e.z)
+ if(melted||nature.sample(e.x,e.z).water>.001||banks.some(b=>hypot(e.x-b.x,e.z-b.z)<e.r))cloud42(e.x,e.z)
  }
- if(e.k==='t'&&(onSheet(p)||frozen42(p.x,p.z))){
+ if(e.k==='t'&&(onSheet(p)||frozen42(p.x,p.z)||nature.sample(p.x,p.z).water>.001)){
  flow42.charge=1.4
  let f=new Form
  for(let o of flow42.floes)if(abs(o.z-p.z)<5){
@@ -40,14 +45,19 @@ function weatherSpell(e){
  let x=o.start+(o.end-o.start)*i/38
  f.stick([x,.19,o.z+sin(i*43)*.69],[x+(o.end-o.start)/38,.19,o.z+sin((i+1)*43)*.69],.066,0xd4feff)
  }}
+ // Follow conductive ground in short connected branches.
+ for(let i=0;i<6;i++){
+  let x=p.x,z=p.z
+  for(let j=0;j<9;j++){
+   let angle=i*PI/3+.35*sin(i*17+j*3),u=x+.5*cos(angle),v=z+.5*sin(angle)
+   if(!frozen42(u,v)&&nature.sample(u,v).water<.001)break
+   f.stick([x,floorAt(x,z)+.08,z],[u,floorAt(u,v)+.08,v],.036,0xc4faff)
+   x=u;z=v
+  }
+ }
  if(f.pos.length){let m=f.mesh(scene,'glow');flow42.steam.push({o:m,life:.53,arc:true})}
  for(let a of foes38())if(onSheet(a)&&D(a.x,a.z)<13)a.stun=max(.86,a.stun||0)
  }
-}
-function snowPace(){
- let deep=climate.cover*(.5+.48*sin(.11*p.x+.22*p.z)*cos(.36*p.z-.09*p.x))
- if(roadGrid.has(cell42(p.x,p.z))||onSheet(p)||frozen42(p.x,p.z))return 1
- return 1-deep*(progress.warm>now?.1:.31)
 }
 function surfaceMotion(dt){
  if(flow42.gust>0&&!battle){
@@ -77,7 +87,7 @@ function stepSurface(dt){
  if(d>7&&d<13&&ok(p.x,p.z,.16))flow42.bank=[p.x,p.z]
  let onFloe=frozen42(p.x,p.z)
  if(flow42.wasFrozen&&!onFloe&&d<=6.4&&!nearBridge(p.x,p.z)){
- let [x,z]=flow42.bank||nearestWalk(p.x,p.z)
+ let [x,z]=flow42.bank||nearestWalk(riverX(p.z)+(p.x<riverX(p.z)?-10:10),p.z)
  relocate(x,z);toast('冰层消融 · 已回到岸边')
  }
  flow42.wasFrozen=onFloe

@@ -6,7 +6,13 @@ const crossings=atlas42.roads.filter(a=>a.name?.endsWith('桥')).map(a=>{let [[x
 const sites=[centerShop(0,-4.5,'奶茶铺'),centerShop(-4.6,-3.6,'雪具店'),centerShop(5.3,-3.4,'山货铺'),[-1460,-451,'哈登观景台'],crossings[1].slice(0,3),crossings[0].slice(0,3),[174,-40,'雪道起点'],[62,-40,'雪场缆站'],[-1470,-251,'河西桦林']]
 const totems=[[-1469,-227],[-1470,-243],[-1470,-257],[-1459,-270],[-1476,-262],[-951,-745],[-950,-765],[-950,-751]]
 function height(x,z){return hill(x)+drift(x,z)+relief(x,z)+terrace(x,z)}
-function floorAt(x,z){let d=waterDepth(x,z);return d>.035?max(WATER_Y-d+.04,WATER_Y-.56):height(x,z)+(nearBridge(x,z)?.31:.12)}
+function floorAt(x,z){
+ if(nearBridge(x,z))return height(x,z)+.31
+ if(magicIce(x,z))return .12
+ if(naturalIce?.solid(x,z))return naturalIce.surfaceY(x,z)
+ let d=waterDepth(x,z)
+ return d>.035?max(WATER_Y+nature.rise-d+.04,WATER_Y+nature.rise-.56):height(x,z)+.12+limit(nature.sample(x,z).depth-.025,0,.13)
+}
 let bus,ride=false,queued=false,station=14,rest=4,travel=0,points=[],board,contest=null,aboardAt=-10,toastEnd=0,nav=null,action,look=false,streetButtonLook=false,worldSky,riverWater,spindrift
 let progress={day:1,errand:null,delivered:0,money:8,tea:0,rent:false,fruit:[],best:0,visits:[],sale:0,hat:false,book:[],riverQuest:null}
 const saveKey='hemu.between.2'
@@ -113,7 +119,7 @@ function setupTown(){
 }
 function platform(i){return platforms[i]}
 const gates=[-40,-44,-39,-35.8,-41.7,-38]
-function relocate(x,z){p.x=x;p.z=z;p.vx=p.vz=0;focus.set(x,height(x,z)+2.8,z)}
+function relocate(x,z){p.footing=null;p.fallen=false;flow42.bank=null;flow42.wasFrozen=false;p.x=x;p.z=z;p.vx=p.vz=0;focus.set(x,height(x,z)+2.8,z)}
 function go(i){
  if(ride){queued=true;return}
  if(i<0)return
@@ -135,7 +141,7 @@ function interact(){
  angle=-A;pitch=.11;zoom=16;look=true})
  if(D(62,-40)<6)offer('E 乘缆车直达起滑点',summit)
  if(D(174,-40)<5)offer(progress.rent?'E 开始滑降　·　A / D 换刃':'E 现场租板 · 5 雪币',()=>{if(!progress.rent)rent();else startRun()})
- if(D(OX-4.5,OZ+8)<2.5&&!ride&&!contest)offer('E 回家休息至次日清晨',()=>{climate.hour=8;nextMorning()})
+ if(D(OX-4.5,OZ+8)<2.5&&!ride&&!contest)offer('E 回家休息至次日清晨',()=>{skipWeather(8,true);nextMorning()})
  if(D(...sites[0])<4&&!openShop())offer('奶茶铺 · 07–21 时营业',()=>toast('明早七点开门'));if(D(...sites[0])<4)offer('E 热奶茶 · 2 雪币 · 去美食街乘车',()=>{if(progress.cup){nav=stops[0];return toast('奶茶还热着 · 3 路前往雪场')}if(progress.money<2)return toast('雪币不足 · 山货铺可卖松果');progress.money-=2;progress.cup=true;save();nav=stops[0];toast('热奶茶到手 · 美食街乘 3 路到雪场接驳')})
  if(D(...sites[1])<3.2)offer(progress.rent?'E 雪道指路':'E 租单板 · 5 雪币',rent)
  if(D(...sites[2])<3.2&&!openShop())offer('山货铺 · 07–21 时营业',()=>toast('早上七点再来吧'));if(D(...sites[2])<3.2)offer('E 售出松果 · 每颗 3 雪币',()=>{
@@ -144,6 +150,7 @@ function interact(){
  if(!ride&&!lift&&!contest&&!battle){
  storeOffer(offer)
  if(!fn&&riverAt(p.x,p.z)<13.6&&!nearBridge(p.x,p.z))text=frozen42(p.x,p.z)?'桥面湿滑 · T 导电 · F 融冰':'禾木河　R 凝结冰桥'
+ if(!fn){let label=villagePhysics?.prompt(p);if(label)offer(label,()=>villagePhysics.interact(p))}
  }action=fn;$('hint').hidden=!text;$('hint').textContent=isTouch?text.replace(/^E /,'').replace(/ · E /g,' · ').replace('R 凝结冰桥','冰技能凝结冰桥').replace('T 导电 · F 融冰','雷导电 · 火融冰'):text
 }
 function rent(){if(!progress.rent){if(progress.money<5)return toast('雪币不足 · 到访新店可获得雪币');progress.money-=5;progress.rent=true;save();toast('单板已租好，去滑雪场站旁的缆站')};nav=sites[7]}

@@ -66,13 +66,14 @@ function villageLife(){
 }
 const bankDummy=new T.Object3D()
 function updateBanks(dt){
- let depth=climate.cover,dirty=abs(lastDepth-depth)>.012
+ let depth=limit(nature.baseDepth/.12,0,1),dirty=abs(lastDepth-depth)>.012
  for(let e of elements)if(e.k==='f'&&e.t<2)for(let b of banks)if(hypot(e.x-b.x,e.z-b.z)<max(3,e.r)){b.melt=1;dirty=true}
  if(!dirty&&!banks.some(b=>b.melt>0))return
  lastDepth=depth
  for(let [i,b] of banks.entries()){
  b.melt=max(0,b.melt-dt*(.012+climate.snow*.04))
- let f=(.26+.74*depth)*(1-.91*b.melt)
+ const local=limit(nature.sample(b.x,b.z).depth/.12,0,1)
+ let f=(.26+.74*local)*(1-.91*b.melt)
  bankDummy.position.set(b.x,b.y,b.z);bankDummy.scale.set(b.r/[2,1.64,2.65][i%3]*(.7+.3*f),b.h*f*1.55,b.d*(.7+.3*f));bankDummy.updateMatrix();snowPiles[i%3].setMatrixAt(Math.floor(i/3),bankDummy.matrix)
  }
  for(let mesh of snowPiles){mesh.instanceMatrix.needsUpdate=true;mesh.boundingSphere=null}
@@ -80,7 +81,7 @@ function updateBanks(dt){
 }
 function powderSpeed(){
  if(climate.cover<.23||p.x>64)return 1
- for(let b of banks)if(abs(b.x-p.x)<2.2&&abs(b.z-p.z)<1.6&&((p.x-b.x)/b.r)**2+((p.z-b.z)/b.d)**2<.87)return 1-.41*climate.cover*(1-b.melt)
+ for(let b of banks)if(abs(b.x-p.x)<2.2&&abs(b.z-p.z)<1.6&&((p.x-b.x)/b.r)**2+((p.z-b.z)/b.d)**2<.87)return 1-.41*limit(nature.sample(b.x,b.z).depth/.12,0,1)*(1-b.melt)
  return 1
 }
 function openShop(){return climate.hour>=7&&climate.hour<21}
