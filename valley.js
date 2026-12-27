@@ -7,7 +7,7 @@ const sites=[centerShop(0,-4.5,'奶茶铺'),centerShop(-4.6,-3.6,'雪具店'),ce
 const totems=[[-1469,-227],[-1470,-243],[-1470,-257],[-1459,-270],[-1476,-262],[-951,-745],[-950,-765],[-950,-751]]
 function height(x,z){return hill(x)+drift(x,z)+relief(x,z)+terrace(x,z)}
 function floorAt(x,z){let d=waterDepth(x,z);return d>.035?max(WATER_Y-d+.04,WATER_Y-.56):height(x,z)+(nearBridge(x,z)?.31:.12)}
-let bus,ride=false,queued=false,station=14,rest=4,travel=0,points=[],board,contest=null,aboardAt=-10,toastEnd=0,nav=null,action,look=false,worldSky,riverWater,spindrift
+let bus,ride=false,queued=false,station=14,rest=4,travel=0,points=[],board,contest=null,aboardAt=-10,toastEnd=0,nav=null,action,look=false,streetButtonLook=false,worldSky,riverWater,spindrift
 let progress={day:1,errand:null,delivered:0,money:8,tea:0,rent:false,fruit:[],best:0,visits:[],sale:0,hat:false,book:[],riverQuest:null}
 const saveKey='hemu.between.2'
 let saveWarning='',badSave=null
@@ -156,7 +156,7 @@ function trailKeys(k){
  if(k==='m'&&(contest||lift)){toast('抵达后可打开地图');return true}if(k==='m'||k==='escape'&&!$('chart').hidden){toggle();return true}
  if(!$('chart').hidden)return true
  if(k==='p'&&!ride&&!contest){stamp();return true}if(k==='n'){advance();return true}if(k==='c'){weatherChange();return true}if(k==='e'){interact();action?.();return true}
- if(k==='v'){look=!look;pitch=look?.125:.82;zoom=look?18:29;return true}
+ if(k==='v'){if(battle||contest||lift)return true;look=!look;pitch=look?.125:.82;zoom=look?18:29;syncStreetButton();return true}
  if(lift)return true;if(k==='q'&&!contest&&!ride&&D(65,6)<5.6){upper=!upper;interact();return true}if('123'.includes(k)&&!ride){choice=Number(k)-1;toast(k+' 路 · '+lines[choice].map(i=>stops[i][2]).join(' → '));return true}
  if(contest?.wild&&'ruf'.includes(k)){wildCast(k);return true}
  if(contest)return !['a','d','w','s',' '].includes(k)
@@ -164,8 +164,12 @@ function trailKeys(k){
  return false
 }
 const route=route42
+function syncStreetButton(){
+ if(streetButtonLook!==look){streetButtonLook=look;$('streetBtn').setAttribute('aria-pressed',String(look))}
+}
 function track(dt){
  rideLine(dt);mountainTick(dt);ski(dt);snowFX(dt)
+ syncStreetButton()
  cat.root.visible=!ride&&!lift;
  for(let [i,o] of points.entries()){
  o.visible=!progress.fruit.includes(i);if(!o.visible)continue

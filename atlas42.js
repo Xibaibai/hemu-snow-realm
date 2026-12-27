@@ -10,6 +10,7 @@ function initShops(){
  let [x,z]=s.xy
  let best=Infinity,at=null
  for(let b of buildings42){
+ if(b.info)continue
  if(hypot(x-b.x,z-b.z)>53)continue
  for(let dir of [-1,1]){
  let a=b.x+sin(b.angle)*dir*(b.d+1.65),v=b.z+cos(b.angle)*dir*(b.d+1.65)
@@ -126,7 +127,7 @@ function route42(site,x=p.x,z=p.z){
  for(let j of [1,-1,2400,-2400,2399,2401,-2399,-2401]){
  let k=i+j;if(visited.has(k))continue
  let h=X(k),l=Z(k),diag=h!==a&&l!==b,weight=routeTerrainCost(h,l)
- if(!Number.isFinite(weight)||diag&&!Number.isFinite(routeTerrainCost((a+h)/2,(b+l)/2,.37)))continue
+ if(!Number.isFinite(weight)||!Number.isFinite(routeTerrainCost((a+h)/2,(b+l)/2,.37)))continue
  let price=cost.get(i)+(diag?Math.SQRT2:1)*weight
  if(price>=(cost.get(k)??Infinity))continue
  parents.set(k,i);cost.set(k,price);push(k,price+1.42*hypot(h-u,l-v))
@@ -181,7 +182,7 @@ function openAtlas(){
  if(unit>1||[0,2,6,14,11,7].includes(stops.indexOf(a))||view===2&&[3,4,5,8,9].includes(stops.indexOf(a)))label(a[2],x,y-10,11)
  pins42.push([x,y,a])
  }
- for(let a of [...sites,inn,dispatch,destinations[27],destinations[28],destinations[29]]){
+ for(let a of [...sites,inn,dispatch,destinations[27],destinations[28],destinations[29],...landmarkStops]){
  if(unit<1&&!sites.slice(4,6).includes(a))continue
  pin(a,'#816038',3.6);pins42.push([px(a[0]),py(a[1]),a])
  if(unit>2.6||[sites[4],sites[5],inn].includes(a))label(a[2],px(a[0]),py(a[1])+15,11)
@@ -210,6 +211,9 @@ function openAtlas(){
  button(rows,(j<0?'◇ ':linesAt(j).map(x=>x+1).join('/')+' 路　')+pt[2],()=>{
  visit42(pt)
  })
+ }
+ if(!ride&&kind==='全部'&&q)for(let pt of landmarkStops){
+  if(pt[2].toLowerCase().includes(q))button(rows,'◇ '+pt[2]+' · 地标',()=>visit42(pt))
  }
  for(let s of a){
  let el=document.createElement('div');el.className='shop42'

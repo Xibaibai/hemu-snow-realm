@@ -50,6 +50,26 @@ export class Form{
    return a
  }
 }
+
+// Horizontal, interlocked timber courses for traditional Hemu log houses.
+export function logWalls(form,w,d,bottom,top,seed=0){
+ const random=rng(901+seed),colors=[0x805238,0x895a3b,0x946342,0x795039,0x8b5738]
+ const rows=Math.max(1,Math.round((top-bottom)/.35)),step=(top-bottom)/rows
+ for(let i=0;i<rows;i++){
+  let y=bottom+(i+.5)*step,r=step*.53,tail=.22+random()*.12
+  for(let s of [-1,1]){
+   let c=colors[Math.floor(random()*colors.length)],z=s*d/2
+   form.stick([-w/2-tail,y,z],[w/2+tail,y,z],r,c,1,6)
+   let x=s*w/2,sy=y+step*.46
+   form.stick([x,sy,-d/2-tail],[x,sy,d/2+tail],r,colors[Math.floor(random()*colors.length)],1,6)
+   // Pale cut ends remain visible at the crossed corners.
+   for(let end of [-1,1]){
+    form.stick([end*(w/2+tail),y,z],[end*(w/2+tail+.012),y,z],r*.72,0xa6774c,1,6)
+    form.stick([x,sy,end*(d/2+tail)],[x,sy,end*(d/2+tail+.012)],r*.72,0xa6774c,1,6)
+   }
+  }
+ }
+}
 export function tex(size,draw){
   const c=document.createElement('canvas');c.width=c.height=size
   draw(c.getContext('2d'),size)

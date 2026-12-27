@@ -16,6 +16,11 @@ const a=await p.evaluate(()=>{
  check(!bad.length,'entrance '+bad.map(s=>s.name))
  let btn=(name,q)=>[...document.querySelectorAll('#'+name+' button')].find(b=>b.textContent.includes(q)).click()
  let search=q=>{let i=document.getElementById('query42');i.value=q;i.dispatchEvent(new Event('input'))}
+ const special=probe.buildings42.filter(b=>b.info)
+ check(special.length===9&&special.filter(b=>b.info.type==='ger').length===4,'mapped landmarks')
+ check(special.find(b=>b.info.name==='禾木山庄餐厅').outline.length===12,'restaurant footprint')
+ tap('m');search('禾木山庄餐厅');btn('rows42','地标')
+ check(game().nav?.[2]==='禾木山庄餐厅'&&ok(...game().nav.slice(0,2),.49),'restaurant destination')
  tap('m');search('331号');check(document.getElementById('rows42').textContent.includes('库迪咖啡'),'directory')
  search('西融精舍');btn('rows42','指路');wait(2)
  const goal=game().nav

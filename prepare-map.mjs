@@ -6,7 +6,12 @@ const geo=read('game-reference'),features=geo.features
 const round=v=>Math.round(v*100)/100,project=([x,z])=>[round(x*.42-1320),round(z*.42-115)],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 let roads=features.filter(f=>f.kind==='road').map(f=>({id:f.osmId,name:f.name,major:/^(secondary|residential|tertiary|unclassified)$/.test(f.attributes.highway),path:f.xz.map(project)}))
 let water=features.filter(f=>f.kind==='water'&&f.name==='禾木河')[0].xz.map(project)
-let homes=features.filter(f=>f.kind==='building').map(f=>f.xz.map(project))
+const buildings=features.filter(f=>f.kind==='building')
+const homes=buildings.map(f=>f.xz.map(project))
+const landmarks={}
+for(const [index,f] of buildings.entries()){
+ if(f.name||f.attributes.building==='ger')landmarks[index]={osmId:f.osmId,name:f.name||'',type:f.attributes.building}
+}
 const graph=[],ids=new Map()
 function node(p){
  let key=p.join(',')
@@ -86,6 +91,6 @@ for(const [id,pt,reason] of [
 ]){
  const s=shops.find(s=>s.id===id);s.xy=pt;s.anchor=reason
 }
-const map={attribution:geo.attribution,license:geo.license,roads,water,homes,stops,paths,lines,shops}
+const map={attribution:geo.attribution,license:geo.license,roads,water,homes,landmarks,stops,paths,lines,shops}
 fs.writeFileSync('hemumap.json',JSON.stringify(map))
 console.log('services',shops.length,'locations',shops.filter(x=>x.xy).length)

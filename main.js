@@ -1,4 +1,5 @@
 import atlas42 from './hemumap.json'
+import {landmarkModel} from './landmarks.js'
 import * as T from 'three'
 import {makeWater,WATER_Y} from './water.js'
 import {atmosphere,wetShoreMaterial,enhanceSky,tickAtmosphere} from './atmosphere.js'
@@ -6,7 +7,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {hero,villager} from './ranger.js'
 import {wolf} from './beasts.js'
 import skyURL from './altai.jpg'
-import {tex,Form,rng,glow,group,vec,stain,haze} from './art.js'
+import {tex,Form,rng,glow,group,vec,stain,haze,logWalls} from './art.js'
 import atlas from './mat.jpg'
 import street from './stone.webp'
 import ice from './Ice.wav'
@@ -40,6 +41,7 @@ function bake(p){
  for(let [m,arr] of parts)mesh(p,mergeGeometries(arr),m,0,0,0)
 }
 const lampMat=new T.MeshBasicMaterial({color:0xffd36d}),metal=0x3e4149,snow=0xe5efff
+const houseGlass=new T.MeshStandardMaterial({color:0x938776,emissive:0x362716,emissiveIntensity:.22,roughness:.38})
 let wood,oak,slate,rock,lime
 function mat(im,x,y,n,color){
  let c=document.createElement('canvas');c.width=c.height=512;c.getContext('2d').drawImage(im,x*n+5,y*n+5,n-10,n-10,0,0,512,512)
@@ -47,28 +49,24 @@ function mat(im,x,y,n,color){
  return new T.MeshStandardMaterial({map,color,bumpMap:map,bumpScale:.13,roughness:.86})}
 function house(x,z,angle,w,h,d,id){
  let p=group(scene,x,terrace(x,z),z);p.rotation.y=angle
- let peak=w*(.39+.054*(id%3)),rise=peak/(w/2),slope=Math.atan(rise),e=w/2+.53,L=e/cos(slope),top=h+peak
- const panel=terrace(x,z)?wood:id%3?lime:wood
+ let peak=w*(.30+.035*(id%3)),rise=peak/(w/2),slope=Math.atan(rise),e=w/2+.53,L=e/cos(slope),top=h+peak
+ const panel=oak
  box(p,rock,0,.44,0,w+.24,.88,d+.23);box(p,panel,0,(h+.7)/2,0,w,h-.7,d)
  for(let s of [-1,1]){
  let q=s*d/2
  for(let j of [-1,1]){
- box(p,oak,j*(w/2-.06),h/2,q,.28,h,.3)
  box(p,rock,j*(w/2-.06),.47,q,.51,.94,.51)
  }
- for(let v of [.89,h*.62,h]){box(p,wood,0,v,q,w+.45,.23,.27);box(p,wood,s*w/2,v,0,.28,.23,d+.34)}
+ for(let v of [.89,h]){box(p,wood,0,v,q,w+.45,.23,.27);box(p,wood,s*w/2,v,0,.28,.23,d+.34)}
  for(let j of [-1,1]){
  let u=j*w*.324
- box(p,wood,u*.65,h/2,q,.19,h,.24)
- beam(p,wood,V(j*(w/2-.2),h-.22,q+s*.09),V(u*.69,h*.62,q+s*.09),.19,.21)
- box(p,oak,u,1.92,q,1.23,1.55,.35);box(p,lampMat,u,1.94,q+s*.187,.92,1.15,.06)
+ box(p,oak,u,1.92,q,1.23,1.55,.35);box(p,houseGlass,u,1.94,q+s*.187,.92,1.15,.06)
  for(let k of [-1,0,1])box(p,oak,u+k*.31,1.94,q+s*.23,.055,1.19,.07)
  box(p,oak,u,2.04,q+s*.24,1.02,.067,.08);box(p,snow,u,1.23,q+s*.14,1.33,.12,.36)
- for(let k of [-1,1]){let v=k*d*.24;box(p,wood,s*w/2,h/2,v,.23,h,.26)}
  }
  for(let v of [-1,1]){
  box(p,oak,s*w/2,2,v*d*.29,.34,1.47,1.37)
- box(p,lampMat,s*(w/2+.177),2,v*d*.29,.05,1.14,1.08)
+ box(p,houseGlass,s*(w/2+.177),2,v*d*.29,.05,1.14,1.08)
  box(p,wood,s*(w/2+.22),2,v*d*.29,.08,1.16,.08)
  box(p,wood,s*(w/2+.22),2,v*d*.29,.08,.08,1.16)
  }
@@ -96,7 +94,7 @@ function house(x,z,angle,w,h,d,id){
  beam(p,wood,V(e,top-e*rise,q+s*.64),V(0,top+.05,q+s*.64),.3,.33)
  box(p,wood,0,h+peak*.46,q+s*.14,.23,peak,.23)
  box(p,wood,0,h+.25,q+s*.18,w,.21,.26)
- box(p,oak,0,h+.93,q+s*.21,1,1.18,.2);box(p,lampMat,0,h+.93,q+s*.337,.74,.91,.05)
+ box(p,oak,0,h+.93,q+s*.21,1,1.18,.2);box(p,houseGlass,0,h+.93,q+s*.337,.74,.91,.05)
  box(p,wood,0,h+.93,q+s*.38,.08,1,.08);box(p,wood,0,h+.93,q+s*.38,.9,.08,.08)
  }
  box(p,oak,0,1.48,d/2+.12,1.98,2.98,.26)
@@ -112,6 +110,8 @@ function house(x,z,angle,w,h,d,id){
  }
  for(let [u,v]of [[-.26*w,-d*.24]]){box(p,rock,u,top-.46,v,.85,3.28,.89);box(p,oak,u,top+1.15,v,1.15,.23,1.2);box(p,snow,u,top+1.3,v,1.19,.13,1.26)}
  bake(p)
+ let wallsForm=new Form;logWalls(wallsForm,w,d,.9,h-.06,id+100)
+ wallsForm.mesh(p)
  const shade=stain(p,0x131727,1,.96);shade.scale.set(w*1.95,1,d*2);shade.position.y=.19
  for(let child of p.children){child.material=child.material.clone();child.userData.base=child.material.opacity;child.material.transparent=true}
  models.push({p,x,z,angle,w,d,top,fade:1})
@@ -156,7 +156,11 @@ function paving(image){
  return min(x-2.4,z-2.12,hypot(x,z)-7.4)+3.7*(N(i/117,j/117)-.49)+1.38*(N(i/33,j/33)-.5)+.67*N(i/9,j/9)+.31*N(i/3,j/3)}
  for(let j=0;j<2048;j++)for(let i=0;i<2048;i++){
  let f=min(1,max(0,(snowAt(i,j)+.22)*2.8)),idx=4*(j*2048+i),t=rand()*11+N(i/31,j/31)*10
- b[idx]=b[idx]*(1-f)+(205+t)*f;b[idx+1]=b[idx+1]*(1-f)+(214+t)*f;b[idx+2]=b[idx+2]*(1-f)+(232+t)*f}
+ // Packed snow softens the underlying gravel; faint paired ruts follow the lanes.
+ let x=(i-1024)/32,z=(j-1024)/32,rad=hypot(x,z),rut=min(abs(abs(x)-.95-.06*sin(z*.5)),abs(abs(z)-.95-.06*sin(x*.5)))
+ let groove=max(0,1-rut/.33)*min(1,max(0,(rad-4)/4))*8
+ let gravel=157+((b[idx]+b[idx+1]+b[idx+2])/3-120)*.22+t*.32
+ b[idx]=(gravel-4)*(1-f)+(205+t)*f-groove;b[idx+1]=(gravel+5)*(1-f)+(214+t)*f-groove;b[idx+2]=(gravel+19)*(1-f)+(232+t)*f-groove}
  g.putImageData(data,0,0)
  let map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  let geo=new T.PlaneGeometry(64,64,200,200);geo.rotateX(-A)
@@ -199,6 +203,7 @@ function initSettings(){
  setQuality(q)
  const panel=$('settingsPanel')
  $('settingsBtn').onclick=()=>{keys.clear();drag=null;panel.showModal()}
+ $('streetBtn').onclick=()=>{keys.clear();drag=null;if(!battle&&!contest&&!lift&&$('chart').hidden)trailKeys('v');$('streetBtn').blur()}
  $('settingsClose').onclick=()=>panel.close()
  panel.onclose=()=>{keys.clear();drag=null}
  for(let b of document.querySelectorAll('[data-quality]'))b.onclick=()=>setQuality(Number(b.dataset.quality),true)

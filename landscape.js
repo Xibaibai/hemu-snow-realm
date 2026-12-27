@@ -12,7 +12,17 @@ function blocked42(x,z,pad){
  const a=grid42.get(cell42(x,z))
  if(a)for(let o of a){
  let u=x-o.x,v=z-o.z
- if(abs(o.c*u-o.s*v)<o.w+pad&&abs(o.s*u+o.c*v)<o.d+pad)return true
+ let a=o.c*u-o.s*v,b=o.s*u+o.c*v
+ if(abs(a)>=o.w+pad||abs(b)>=o.d+pad)continue
+ if(!o.outline)return true
+ let inside=false
+ for(let j=0;j<o.outline.length;j++){
+  let [x,z]=o.outline[j],[X,Z]=o.outline[(j+1)%o.outline.length],dx=X-x,dz=Z-z
+  if((z>b)!==(Z>b)&&a<x+dx*(b-z)/dz)inside=!inside
+  let t=limit(((a-x)*dx+(b-z)*dz)/(dx*dx+dz*dz||1),0,1)
+  if(hypot(a-x-dx*t,b-z-dz*t)<pad+.14)return true
+ }
+ if(inside)return true
  }
  return false
 }
@@ -76,10 +86,18 @@ function buildLand(){
  if(riverAt(x,z)<6.7)continue
  spread42(roadGrid,[x,z,w/2],x,z,w/2+10)
  let y=terrace(x,z)
- gravel.box(x,y-.066,z,w,.175,L/count+.44,major?0x8796ac:0xc2cedc,angle)
+ let village=x< -620&&z> -1000&&z<190
+ gravel.box(x,y-.066,z,w,.175,L/count+.44,village?(major?0xb5c3d5:0xcbd7e5):(major?0x8796ac:0xc2cedc),angle)
  if(major){
- for(let s of [-1,1])gravel.box(x+s*1.04*cos(angle),y+.024,z-s*1.04*sin(angle),.37,.016,L/count+.09,0x738497,angle)
- if(k%3===0&&random()>.6)gravel.box(x,y+.03,z,.11,.015,1.15,0xeee4b9,angle)
+ for(let s of [-1,1])gravel.box(x+s*1.04*cos(angle),y+.024,z-s*1.04*sin(angle),village?.31+.07*sin(z*.7+x*.3):.37,.016,L/count+.09,village?0x9faec2:0x738497,angle)
+ if(k%3===0&&random()>.6&&!village)gravel.box(x,y+.03,z,.11,.015,1.15,0xeee4b9,angle)
+ }
+ if(village){
+  // Snow remains along the edges of the packed village tracks.
+  for(let s of [-1,1]){
+   let offset=s*(w*.46+.12*sin(x*.8+z*.6))
+   gravel.box(x+offset*cos(angle),y+.018,z-offset*sin(angle),.22+.12*cos(z*.4),.035,L/count+.21,0xd3dfed,angle)
+  }
  }
  }
  }}
@@ -92,35 +110,103 @@ function buildLand(){
  for(let i=-l;i<l;i+=2.15)b.box(2.23*s,.78,i,.22,1.52,.21,0x703f2c).box(2.23*s,1.58,i,.29,.13,.27,snow)
  for(let y of [.57,1.26,1.38])b.box(s*2.23,y,0,.14,.12,2*l,y>1.3?snow:0x81402d)
  }
+ if(name==='禾木桥')for(let end of [-1,1]){
+  // Timber portals frame the two approaches to the Hemu bridge.
+  let z=end*(l-.85)
+  for(let side of [-1,1]){
+   let x=side*2.2
+   b.box(x,1.86,z,.34,3.62,.35,0x69442e)
+   b.box(x,.24,z,.48,.35,.48,0x4d4238)
+   b.stick([x,2.48,z],[side*1.18,3.43,z],.115,0x80583b,1,6)
+  }
+  b.box(0,3.49,z,5.22,.3,.4,0x71492f)
+  for(let side of [-1,1]){
+   b.box(0,3.87,z+side*.48,5.83,.17,1.23,0x79563c,[side*.42,0,0])
+   b.box(0,4.01,z+side*.48,5.88,.14,1.24,snow,[side*.42,0,0])
+  }
+  b.box(0,4.17,z,5.94,.17,.24,snow)
+ }
  b.mesh(root);marker(root,name,0,3.2,0,3.4)
  }
  marker(scene,'哈登观景台',sites[3][0],32,sites[3][1],5)
  let deck=new Form;deck.box(-1460,29,-451,8,.18,7,0x8a5941)
  for(let s of [-1,1])deck.box(-1460,29.7,-451+s*3.45,8,.14,.13,0x5f3629)
  deck.mesh(scene)
- buildHouses()
+ buildHouses();buildCourtyards()
+}
+const fenceMeshes42=[]
+function buildCourtyards(){
+ const bins=new Map,barriers=[],posts=new Set,random=rng(521)
+ for(let [id,m] of buildings42.entries()){
+  if(m.info||m.kind>=4||id%3!==0||m.w<2.7)continue
+  let c=cos(m.angle),s=sin(m.angle),w=m.w+1.7,d=m.d+2.1
+  let world=(u,v)=>[m.x+c*u+s*v,m.z-s*u+c*v]
+  let sides=[[-w,-d,w,-d],[-w,-d,-w,d],[w,-d,w,d],[-w,d,-1.4,d],[1.4,d,w,d]]
+  for(let [u,v,a,b] of sides){
+   let n=Math.ceil(Math.hypot(a-u,b-v)/2.1)
+   for(let j=0;j<n;j++){
+    let [x,z]=world(u+(a-u)*j/n,v+(b-v)*j/n),[X,Z]=world(u+(a-u)*(j+1)/n,v+(b-v)*(j+1)/n)
+    let mx=(x+X)/2,mz=(z+Z)/2,dx=X-x,dz=Z-z,L=Math.hypot(dx,dz),angle=atan2(dx,dz)
+    // Leave roads, other houses and the bridge approaches clear.
+    let clear=true
+    for(let t of [0,.5,1]){
+     let px=x+dx*t,pz=z+dz*t,roads=roadGrid.get(cell42(px,pz))||[]
+     if(!inWorld(px,pz)||nearBridge(px,pz)||roads.some(([rx,rz,r])=>hypot(px-rx,pz-rz)<r+.35)){clear=false;break}
+     for(let other of walls){
+      if(other===m||abs(other.x-px)>18||abs(other.z-pz)>18)continue
+      let ox=px-other.x,oz=pz-other.z,co=cos(other.angle),si=sin(other.angle)
+      if(abs(co*ox-si*oz)<other.w+.25&&abs(si*ox+co*oz)<other.d+.25){clear=false;break}
+     }
+     if(!clear)break
+    }
+    if(!clear)continue
+    let key=Math.floor(mx/115)+','+Math.floor(mz/115),f=bins.get(key)
+    if(!f){f=new Form;bins.set(key,f)}
+    let y=height(x,z),Y=height(X,Z),wood= random()<.5?0x77513a:0x896247
+    for(let [px,py,pz] of [[x,y,z],[X,Y,Z]]){
+     let key=Math.round(px*100)+','+Math.round(pz*100)
+     if(posts.has(key))continue;posts.add(key)
+     f.box(px,py+.52,pz,.15,1.35,.15,wood).box(px,py+1.21,pz,.18,.09,.18,snow)
+    }
+    for(let h of [.38,.88])f.box(mx,(y+Y)/2+h,mz,.095,.105,L+.08,wood,angle)
+    barriers.push({x:mx,z:mz,w:.075,d:L/2+.04,angle})
+   }
+  }
+ }
+ walls.push(...barriers)
+ for(let f of bins.values()){
+  let o=f.mesh(scene);o.geometry.computeBoundingSphere();fenceMeshes42.push(o)
+ }
 }
 function villageTemplate(kind){
  let f=new Form,shade=[0x864728,0x6f412c,0x9b5837,0x914c32][kind%4],roof=[0x274457,0x4b433d,0x30535a,0x6a3841][kind%4]
+ const oldSlope=kind===0?.55:.65,oldAngle=Math.atan(oldSlope)
  f.box(0,.42,0,6.35,.84,7.1,0x5a5660).box(0,2.4,0,6,3.44,6.9,shade)
- for(let i=0;i<9;i++)f.box(0,.95+i*.394,0,6.12,.33,7.08,i%2?shade:0x82503a)
+ if(kind<2)logWalls(f,6,6.9,.88,4.12,kind)
+ else for(let i=0;i<9;i++)f.box(0,.95+i*.394,0,6.12,.33,7.08,i%2?shade:0x82503a)
  for(let s of [-1,1]){
- f.box(s*1.74,5.38,0,4.45,.28,8.13,roof,[0,0,-s*.658])
- f.box(s*1.8,5.72,0,4.62,.48,8.19,0xeaf5ff,[0,0,-s*.658])
- for(let j=0;j<8;j++)f.box(0,4.25+j*.31,0,6-j*.76,.34,6.92,shade)
+ if(kind<2){
+  f.box(s*1.74,4.25+1.26*oldSlope,0,3.56/Math.cos(oldAngle),.28,8.13,roof,[0,0,-s*oldAngle])
+  f.box(s*1.8,4.59+1.20*oldSlope,0,3.62/Math.cos(oldAngle),.48,8.19,0xeaf5ff,[0,0,-s*oldAngle])
+ }else{
+  f.box(s*1.74,5.38,0,4.45,.28,8.13,roof,[0,0,-s*.658])
+  f.box(s*1.8,5.72,0,4.62,.48,8.19,0xeaf5ff,[0,0,-s*.658])
+ }
+ for(let j=0;j<8;j++)f.box(0,4.25+j*(kind<2?oldSlope*.38:.31),0,6-j*.76,.34,6.92,shade)
  for(let k of [-1,1]){
  f.box(k*2.85,2.27,s*3.5,.31,4.2,.28,0x583327)
- f.box(k*1.95,2.43,s*3.64,1.48,1.7,.18,0x493432).box(k*1.95,2.43,s*3.76,1.19,1.36,.08,0xffbb56)
+ f.box(k*1.95,2.43,s*3.64,1.48,1.7,.18,0x493432).box(k*1.95,2.43,s*3.76,1.19,1.36,.08,kind<2?0x9d997f:0xffbb56)
  f.box(k*1.95,2.43,s*3.84,.08,1.36,.08,0x654335).box(k*1.95,2.43,s*3.84,1.2,.09,.08,0x654335)
  f.box(k*1.95,1.61,s*3.82,1.69,.14,.36,snow)
- f.box(s*3.1,2.38,k*1.65,.16,1.49,1.41,0x482e26).box(s*3.22,2.4,k*1.65,.09,1.23,1.15,0xffba58)
+ f.box(s*3.1,2.38,k*1.65,.16,1.49,1.41,0x482e26).box(s*3.22,2.4,k*1.65,.09,1.23,1.15,kind<2?0x9d997f:0xffba58)
  f.box(s*3.3,2.4,k*1.65,.07,1.21,.09,0x774630)
  }
  f.box(0,1.57,3.64*s,1.53,2.79,.17,0x452e25).box(0,1.57,3.78*s,1.21,2.57,.12,0x764332)
  f.box(0,.24,3.94*s,1.92,.35,.72,0x926141)
- f.box(0,4.87,3.5*s,1.01,.88,.14,0xffbe58)
+ f.box(0,kind<2?4.72:4.87,3.5*s,1.01,.88,.14,kind<2?0x9d997f:0xffbe58)
  }
- f.box(1.5,6.21,-1.27,.73,2.43,.76,0x63565a).box(1.5,7.43,-1.27,.93,.29,.92,snow)
+ const chimneyOffset=kind<2?3*(oldSlope-.77):0
+ f.box(1.5,6.21+chimneyOffset,-1.27,.73,2.43,.76,0x63565a).box(1.5,7.43+chimneyOffset,-1.27,.93,.29,.92,snow)
  if(kind===2||kind===3){
  // North-side courtyards: carved eaves, a coloured lintel and short wood fences.
  for(let s of [-1,1])for(let d of [-1,1]){
@@ -152,7 +238,8 @@ function villageTemplate(kind){
 }
 function buildHouses(){
  const templates=[0,1,2,3,4,5].map(villageTemplate),bins=new Map
- for(let path of atlas42.homes){
+ for(let [index,path] of atlas42.homes.entries()){
+ let info=atlas42.landmarks[index]
  let a=path.slice(0,-1);if(a.length<3)continue
  let side=0,angle=0
  for(let i=1;i<path.length;i++){
@@ -162,18 +249,25 @@ function buildHouses(){
  let c=cos(angle),s=sin(angle),X=a.map(([x,z])=>x*c-z*s),Z=a.map(([x,z])=>x*s+z*c)
  let u=(min(...X)+max(...X))/2,v=(min(...Z)+max(...Z))/2,x=u*c+v*s,z=v*c-u*s
  let newTown=z< -469&&x< -620,w=limit((max(...X)-min(...X))*.88,2.85,13),d=limit((max(...Z)-min(...Z))*.88,3.36,15)
- if(hypot(x-OX,z-OZ)<23||abs(x-INX)<19&&abs(z-INZ)<16||riverAt(x,z)<8||!clearSite(x,z,min(w,d)*.31)||stops.some(([a,b])=>hypot(x-a,z-b)<7))continue
+ if(info){w=max(...X)-min(...X);d=max(...Z)-min(...Z)}
+ else if(hypot(x-OX,z-OZ)<23||abs(x-INX)<19&&abs(z-INZ)<16||riverAt(x,z)<8||!clearSite(x,z,min(w,d)*.31)||stops.some(([a,b])=>hypot(x-a,z-b)<7))continue
  let id=buildings42.length,kind=(id%2)+(x> -520&&x< -150&&z< -312&&w>4.7?4:newTown?2:0),key=Math.floor(x/115)+','+Math.floor(z/115)+','+kind
  let m={x,z,angle,w:w/2+.14,d:d/2+.14,h:(newTown?1.09:.83)*limit(w/5,.65,1.32),kind}
+ if(info){
+  key='way'+info.osmId
+  m.info=info;m.outline=X.map((q,i)=>[q-u,Z[i]-v]);m.kind=0;m.h=info.type==='ger'?.33:.85
+ }
  walls.push(m);buildings42.push(m)
  if(!bins.has(key))bins.set(key,[])
  bins.get(key).push(m)
- if(id%2===0)for(let j of [-1,1])snowEdges.push([x+j*(m.w+.12)*c,z-j*(m.w+.12)*s])
+ if(!info&&id%2===0)for(let j of [-1,1])snowEdges.push([x+j*(m.w+.12)*c,z-j*(m.w+.12)*s])
  }
  for(let items of bins.values()){
- let sample=templates[items[0].kind],o=new T.InstancedMesh(sample.geometry,sample.material,items.length),dummy=new T.Object3D
+ let sample=items[0].info?landmarkModel(items[0]):templates[items[0].kind],o=new T.InstancedMesh(sample.geometry,sample.material,items.length),dummy=new T.Object3D
  for(let [i,b] of items.entries()){
- dummy.position.set(b.x,height(b.x,b.z),b.z);dummy.scale.set((b.w-.14)/3,b.h,(b.d-.14)/3.5);dummy.rotation.y=b.angle;dummy.updateMatrix()
+ dummy.position.set(b.x,height(b.x,b.z),b.z)
+ if(!b.info)dummy.scale.set((b.w-.14)/3,b.h,(b.d-.14)/3.5)
+ dummy.rotation.y=b.angle;dummy.updateMatrix()
  o.setMatrixAt(i,dummy.matrix);b.mesh=o;b.index=i;b.matrix=dummy.matrix.clone()
  }
  o.castShadow=o.receiveShadow=true;scene.add(o);districtMeshes.push(o)
@@ -192,6 +286,7 @@ function tickAtlas(dt){
  stepSurface(dt)
  let next=new Set
  for(let o of districtMeshes){if(!o.boundingSphere)o.computeBoundingSphere();let d=o.boundingSphere.center.distanceTo(focus);o.visible=d<o.boundingSphere.radius+185;o.castShadow=d<o.boundingSphere.radius+38}
+ for(let o of fenceMeshes42){let b=o.geometry.boundingSphere,d=b.center.distanceTo(focus);o.visible=d<b.radius+155;o.castShadow=d<b.radius+30}
  let a=sin(angle),b=cos(angle)
  // Occlusion can only affect nearby buildings. Reuse the collision grid.
  for(let m of nearbyBuildings42(p.x,p.z,zoom+20)){
@@ -205,8 +300,15 @@ function tickAtlas(dt){
  for(let a of merchantSigns)a.sprite.visible=a.sprite.visible&&D(...a.at)<(a.at===nav?48:19)
  updateBus(dt)
 }
+const landmarkStops=[]
 function finishTown(){
  for(let o of walls)indexWall(o)
+ for(let m of buildings42)if(m.info?.name){
+  let [u,v]=m.info.name==='禾木山庄餐厅'?m.outline[0]:[0,m.d+1.55]
+  let at=[...nearestWalk(m.x+m.c*u+m.s*v,m.z-m.s*u+m.c*v),m.info.name]
+  landmarkStops.push(at)
+  marker(scene,m.info.name,m.x,height(m.x,m.z)+5.25,m.z,3.8,'#583e30')
+ }
  for(let i=0;i<totems.length;i++){
  let a=nearestWalk(...totems[i]);totems[i]=a;points[i].position.set(a[0],height(...a)+1,a[1])
  }
