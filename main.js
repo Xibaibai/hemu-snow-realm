@@ -1,3 +1,4 @@
+import {isTouch,initTouch} from './touch.js'
 import atlas42 from './hemumap.json'
 import {landmarkModel} from './landmarks.js'
 import {loadWinterAssets as loadWinterArt,laneHeight,marketRoof,winterArt,winterMesh,winterObject,setWinterLevel,scatterWinter,finishWinter,tickWinter} from './winter-assets.js'
@@ -21,11 +22,23 @@ import slash from './Slash.wav'
 const {PI,sin,cos,hypot,atan2,abs,max,min}=Math,rand=rng(89),V=vec,A=PI/2
 const scene=new T.Scene,cam=new T.PerspectiveCamera(34,1,.15,125),r=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:false,preserveDrawingBuffer:!!window.capture})
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
-function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setPixelRatio(min(1.25,devicePixelRatio,1600/innerWidth));r.setSize(innerWidth,innerHeight,false)}
+let touchUpdate,phoneRatio=1,phoneScale=1
+// Change resolution only after sustained load. Ignore background-tab delays.
+let sampleTime=0,sampleFrames=0
+function tunePhone(dt){
+ if(!isTouch||quality39!==1||dt>.4||document.hidden||!$('chart').hidden||$('settingsPanel').open)return
+ sampleTime+=dt;sampleFrames++
+ if(sampleTime<3)return
+ const fps=sampleFrames/sampleTime
+ sampleTime=sampleFrames=0
+ const scale=limit(phoneScale+(fps<25?-.1:fps>45?.05:0),.7,1)
+ if(scale!==phoneScale){phoneScale=scale;resize()}
+}
+function resize(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();r.setPixelRatio(isTouch?min(phoneRatio,devicePixelRatio,1280/max(innerWidth,innerHeight))*phoneScale:min(1.25,devicePixelRatio,1600/innerWidth));r.setSize(innerWidth,innerHeight,false)}
 onresize=resize;resize()
 scene.background=new T.Color(0xb2c4db);scene.fog=new T.FogExp2(0xa1b6d0,.009)
 let sun=new T.DirectionalLight(0xffdfbf,1.87)
-sun.position.set(-17,24,12);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)
+sun.position.set(-17,24,12);sun.castShadow=true;sun.shadow.mapSize.setScalar(isTouch?768:1536)
 Object.assign(sun.shadow.camera,{left:-27,right:27,top:27,bottom:-27,near:.5,far:85});sun.shadow.normalBias=.032;sun.shadow.bias=-.00022
 const ambient=new T.HemisphereLight(0xa3c5ff,0x978aa6,1.34);scene.add(sun,sun.target,ambient)
 const models=[],walls=[],lamps=[],emissions=[],locals=[],audio={r:ice,f:fire,t:bolt,j:slash},log=[]
@@ -141,15 +154,16 @@ const qualityKey='hemu.quality.1',qualityNames=['均衡','流畅','清晰']
 function setQuality(q,notify=false){
  if(!Number.isInteger(q)||q<0||q>2)return
  quality39=q
+ if(isTouch){phoneScale=1;phoneRatio=[1.25,1,1.65][q];resize()}
  for(let b of document.querySelectorAll('[data-quality]'))b.setAttribute('aria-pressed',String(Number(b.dataset.quality)===q))
  $('qualityDescription').textContent=['兼顾细节与流畅度。','降低渲染开销，适合较慢的设备。','优先保留水面与场景细节。'][q]
  if(notify){
   try{localStorage.setItem(qualityKey,String(q))}catch{toast('画质设置无法保存，请检查浏览器存储权限')}
-  const badge=$('quality');badge.hidden=false;badge.textContent=qualityNames[q]+' · F2';clearTimeout(badge.timer);badge.timer=setTimeout(()=>badge.hidden=true,1600)
+  const badge=$('quality');badge.hidden=false;badge.textContent=qualityNames[q]+(isTouch?'':' · F2');clearTimeout(badge.timer);badge.timer=setTimeout(()=>badge.hidden=true,1600)
  }
 }
 function initSettings(){
- let q=0;try{let saved=localStorage.getItem(qualityKey);if(saved!==null&&/^[012]$/.test(saved))q=Number(saved)}catch{}
+ let q=isTouch?1:0;try{let saved=localStorage.getItem(qualityKey);if(saved!==null&&/^[012]$/.test(saved))q=Number(saved)}catch{}
  setQuality(q)
  const panel=$('settingsPanel')
  $('settingsBtn').onclick=()=>{keys.clear();drag=null;panel.showModal()}
@@ -171,12 +185,13 @@ onkeydown=e=>{
 }
 onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>{drag=null;keys.clear()}
 onwheel=e=>{if(battle||!$('chart').hidden)return;zoom=min(36,max(10,zoom+e.deltaY*.014))}
-r.domElement.onpointerdown=e=>{drag=[e.clientX,e.clientY];r.domElement.setPointerCapture(e.pointerId)}
+r.domElement.onpointerdown=e=>{if(isTouch&&e.pointerType!=='mouse')return;drag=[e.clientX,e.clientY];r.domElement.setPointerCapture(e.pointerId)}
 onpointermove=e=>{
+ if(isTouch&&e.pointerType!=='mouse')return
  if(drag&&!contest&&!battle){angle-=(e.clientX-drag[0])*.006;pitch=min(1.19,max(.09,pitch+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]}
  else pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
 }
-onpointerup=()=>drag=null
+onpointerup=e=>{if(e.pointerType==='mouse')drag=null}
 function ok(x,z,pad=0){return inWorld(x,z)&&!blocked42(x,z,pad)&&canCross(x,z)}
 function waterDepth(x,z){
  if(nearBridge(x,z)||frozen42(x,z)||riverAt(x,z)>8.2||z< -1510||z>192)return 0
@@ -298,14 +313,26 @@ async function init(){
  cat=hero(scene)
  
  for(let j=0;j<3;j++)animals.push({model:wolf(scene),x:0,z:0,hp:0,face:0,vx:0,vz:0,wind:0,leap:0,flash:0,air:0,dead:0,stun:0})
- guardian=wolf(scene,true);buildRange();villageLife();finishWinter(scene,grove,tint37);finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit();function draw(dt){step(dt);renderAlpine()}
+ guardian=wolf(scene,true);buildRange();villageLife();finishWinter(scene,grove,tint37);finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit()
+ if(isTouch)touchUpdate=initTouch({
+  canvas:r.domElement,keys,
+  press:key=>window.dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true})),
+  rotate:(dx,dy)=>{if(!contest&&!battle){angle-=dx*.008;pitch=limit(pitch+dy*.006,.09,1.19)}},
+  pinch:factor=>{if(!contest&&!battle)zoom=limit(zoom*factor,10,36)},
+  aim:()=>pointer.set(0,.1)
+ })
+ function draw(dt){
+  step(dt)
+  if(touchUpdate)touchUpdate(battle?(battle.end?'end':battle.pause?'pause':'fight'):contest?(contest.wild?'wild':'ski'):ride?'ride':lift?'lift':$('hint').textContent.startsWith('乘 ')?'bus':'walk')
+  renderAlpine()
+ }
  draw(.016)
  prepareSpells()
  document.querySelector('#load').remove()
  if(saveWarning)toast(saveWarning)
  window.probe={winterArt,atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
  Object.assign(window.probe,{riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
- if(!window.capture){let last=performance.now();function frameLoop(t){draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}
+ if(!window.capture){let last=performance.now();function frameLoop(t){tunePhone((t-last)/1000);draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}
 }
 init().catch(e=>{console.error(e.stack);document.querySelector('#load').textContent=e.message})
 

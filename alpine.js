@@ -98,7 +98,7 @@ function alpine(){
 let shadowTime=-1,pass,quality39=0
 const scales39=[.85,.68,1]
 function renderAlpine(){
- r.shadowMap.autoUpdate=false; if(now-shadowTime>=.032){r.shadowMap.needsUpdate=true;shadowTime=now}
+ r.shadowMap.autoUpdate=false; if(now-shadowTime>=(isTouch&&quality39===1?.075:.032)){r.shadowMap.needsUpdate=true;shadowTime=now}
  let size=r.getDrawingBufferSize(new T.Vector2)
  if(size.x>960)size.multiplyScalar(scales39[quality39]).floor()
  if(!pass){

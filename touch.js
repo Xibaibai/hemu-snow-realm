@@ -1,0 +1,105 @@
+export const isTouch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0
+export function initTouch({canvas,keys,press,rotate,pinch,aim}){
+ const el=id=>document.getElementById(id)
+ document.body.classList.add('mobile')
+ const pad=document.createElement('div')
+ pad.id='touchPad'
+ pad.innerHTML='<div id="stick" aria-label="移动，推到边缘跑步"><i></i></div><div id="actions"></div><div id="skills" hidden></div>'
+ document.body.append(pad)
+ const stick=el('stick'),actions=el('actions'),skills=el('skills')
+ const held=new Map(),views=new Map(),directions=new Set()
+ let owner=null,mode='',stickCenter
+ function stopStick(){
+  for(const k of directions)keys.delete(k)
+  directions.clear()
+  owner=null
+  stick.firstChild.style.transform=''
+  stick.classList.remove('running')
+ }
+ function move(e){
+  if(owner!==e.pointerId)return
+  const [cx,cy,r]=stickCenter,x=(e.clientX-cx)/r,y=(e.clientY-cy)/r,d=Math.hypot(x,y)
+  const scale=r*.69/Math.max(1,d)
+  stick.firstChild.style.transform='translate('+x*scale+'px,'+y*scale+'px)'
+  stick.classList.toggle('running',d>.79)
+  for(const k of directions)keys.delete(k)
+  directions.clear()
+  if(d<.14)return
+  if(Math.abs(x)>.38*d)directions.add(x>0?'d':'a')
+  if(Math.abs(y)>.38*d)directions.add(y>0?'s':'w')
+  if(d>.79)directions.add('shift')
+  for(const k of directions)keys.add(k)
+ }
+ stick.onpointerdown=e=>{
+  if(owner!==null)return
+  const b=stick.getBoundingClientRect()
+  stickCenter=[b.x+b.width/2,b.y+b.height/2,b.width/2]
+  owner=e.pointerId;stick.setPointerCapture(owner);move(e)
+ }
+ stick.onpointermove=move
+ stick.onlostpointercapture=()=>stopStick()
+ function reset(){
+  stopStick()
+  for(const k of held.values())keys.delete(k)
+  held.clear();views.clear();skills.hidden=true
+  pad.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))
+ }
+ function button(parent,key,label){
+  const b=document.createElement('button')
+  b.textContent=label;b.dataset.key=key;parent.append(b)
+  b.onpointerdown=e=>{
+   e.preventDefault()
+   if(key==='menu'){skills.hidden=!skills.hidden;return}
+   b.setPointerCapture(e.pointerId)
+   held.set(e.pointerId,key);b.classList.add('held')
+   if('jrftuio'.includes(key))aim()
+   press(key)
+  }
+  b.onlostpointercapture=e=>{
+   held.delete(e.pointerId);keys.delete(key);b.classList.remove('held')
+   if(parent===skills)skills.hidden=true
+  }
+ }
+ const abilities=[['r','冰'],['f','火'],['t','雷'],['u','风'],['i','陨星'],['o','重力']]
+ function update(next){
+  if(mode===next)return
+  if(!['walk','bus'].includes(next)||!['walk','bus'].includes(mode))reset()
+  else skills.hidden=true
+  mode=next;actions.replaceChildren();skills.replaceChildren()
+  const fight=next==='fight',ski=next==='ski'||next==='wild'
+  stick.hidden=['ride','lift','pause','end'].includes(next)
+  let primary=[['menu','技能'],['e','互动'],['j','剑击']]
+  let extra=[...abilities,['p','足迹'],['q','换线']]
+  if(fight){primary=[['menu','技能'],[' ','翻滚'],['j','剑击'],['escape','暂停']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
+  if(next==='end')primary=[['y','再战'],['e','离开']]
+  if(next==='pause')primary=[['y','重试'],['escape','继续']]
+  if(ski)primary=next==='wild'?[['r','冰台'],['u','风翼'],['f','融雪'],[' ','跳跃']]:[[' ','跳跃']]
+  if(next==='ride')primary=[['e','乘车']]
+  if(next==='lift')primary=[]
+  if(next==='bus')primary=[['1','1 路'],['2','2 路'],['3','3 路'],['e','上车']]
+  for(const pair of primary)button(actions,...pair)
+  for(const pair of extra)button(skills,...pair)
+ }
+ const gap=()=>{const [a,b]=views.values();return Math.hypot(a.x-b.x,a.y-b.y)}
+ canvas.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'||views.size>=2)return
+  canvas.setPointerCapture(e.pointerId)
+  views.set(e.pointerId,{x:e.clientX,y:e.clientY})
+ })
+ canvas.addEventListener('pointermove',e=>{
+  const v=views.get(e.pointerId)
+  if(!v)return
+  const old=views.size===2?gap():0
+  if(views.size===1)rotate(e.clientX-v.x,e.clientY-v.y)
+  v.x=e.clientX;v.y=e.clientY
+  if(old>2)pinch(old/Math.max(2,gap()))
+ })
+ canvas.addEventListener('lostpointercapture',e=>views.delete(e.pointerId))
+ for(const event of ['blur','resize','pagehide'])window.addEventListener(event,reset)
+ document.addEventListener('visibilitychange',reset)
+ const sync=()=>{pad.hidden=!el('chart').hidden||el('settingsPanel').open;if(pad.hidden)reset()}
+ const observer=new MutationObserver(sync)
+ for(const id of ['chart','settingsPanel'])observer.observe(el(id),{attributes:true,attributeFilter:['hidden','open']})
+ for(const [id,name] of Object.entries({streetBtn:'街景',mapbtn:'地图',settingsBtn:'画质',close:'返回'}))el(id).textContent=name
+ return update
+}

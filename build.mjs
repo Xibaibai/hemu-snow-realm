@@ -2,7 +2,7 @@ import {build} from 'esbuild'
 import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
-const html=(await readFile('ui.html','utf8')).replace('/*ATLAS_CSS*/',await readFile('map.css','utf8'))
+const html=(await readFile('ui.html','utf8')).replace('/*ATLAS_CSS*/',await readFile('map.css','utf8')+await readFile('touch.css','utf8'))
 const lib=await readFile('node_modules/three/LICENSE','utf8').catch(()=>readFile('../node_modules/three/LICENSE','utf8'))
 const valleyCode=await readFile('valley.js','utf8')
 const winter=await readFile('winter.js','utf8')

@@ -108,8 +108,8 @@ function winterTick(dt){
  depth+=dt*(s+.045);c.cover=limit(c.cover+dt*(s*s*.063-.008*(1-dark)),0,1)
  uCover.value=c.cover;uTime.value=now;uNight.value=dark;uSnow.value=s
  let mins=Math.floor(h*60),time=String(Math.floor(mins/60)).padStart(2,'0')+'∶'+String(mins%60).padStart(2,'0')
- $('hour').textContent=time+'  '+(h<5||h>20?'星夜':h<9?'晨曦':h<16?'白昼':h<18?'夕照':'蓝调')+'  N'
- $('weather').textContent=(c.mode?forecast[c.mode]:'自动 · '+(s<.1?'晴':s<.45?'小雪':'大雪'))+'  C'
+ $('hour').textContent=time+'  '+(h<5||h>20?'星夜':h<9?'晨曦':h<16?'白昼':h<18?'夕照':'蓝调')+(isTouch?'':'  N')
+ $('weather').textContent=(c.mode?forecast[c.mode]:'自动 · '+(s<.1?'晴':s<.45?'小雪':'大雪'))+(isTouch?'':'  C')
  ambient.color.copy(tint(3));ambient.intensity=mix(4)+.32*s
  ambient.groundColor.copy(tint(3)).multiplyScalar(.48)
  sun.color.copy(tint(1));sun.intensity=mix(2)*(1-.8*s)

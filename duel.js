@@ -199,6 +199,6 @@ function paintDuel(dt){
  let msg={leap:'跃击 · 进入青色安全圈',rush:'冲撞锁定 · 横向翻滚',charge:'冲撞',sweep:'爪击 · 躲开红圈',quake:'冰震 · K 跳跃或翻滚',dazed:'撞岩眩晕 · 伤害提高 55%'}
  $('bossbar').innerHTML='<b>阿勒泰 · 霜角雪兽</b>　'+b.hp+' / 1080 · '+['','试探','冰封','风暴'][g.stage]+(g.rage?'　狂暴':'')+bar34(b.hp/1080,g.rage?'#ff4848':'#57ddef')
  $('tip34').textContent=g.end?'':msg[g.phase]?msg[g.phase]+'　'+max(0,g.timer).toFixed(1)+'s':b.stun?'冰冻 / 麻痹':now<g.until?g.text:g.guard>=3?'雪兽格挡 · 用魔法破防':onIce(p)?'冰面 · 惯性增加':''
- $('belt').innerHTML='生命 '+g.hp+' / 100　　J 三连斩　空格 翻滚 '+(g.cd[' ']>now?(g.cd[' ']-now).toFixed(1):'')+'　K 跳跃　Esc 暂停　南行撤离'+(progress.cup?'　G 奶茶':'')+bar34(g.hp/100,'#53e1b4')+Object.entries(skill34).map(([k,[n]])=>'<span class="'+(g.cd[k]>now?'cd':'')+'">'+k.toUpperCase()+' '+(g.cd[k]>now?(g.cd[k]-now).toFixed(1)+'s':n)+'</span>').join('')
+ $('belt').innerHTML=isTouch?'生命 '+g.hp+' / 100'+bar34(g.hp/100,'#53e1b4'):'生命 '+g.hp+' / 100　　J 三连斩　空格 翻滚 '+(g.cd[' ']>now?(g.cd[' ']-now).toFixed(1):'')+'　K 跳跃　Esc 暂停　南行撤离'+(progress.cup?'　G 奶茶':'')+bar34(g.hp/100,'#53e1b4')+Object.entries(skill34).map(([k,[n]])=>'<span class="'+(g.cd[k]>now?'cd':'')+'">'+k.toUpperCase()+' '+(g.cd[k]>now?(g.cd[k]-now).toFixed(1)+'s':n)+'</span>').join('')
 }
 function bar34(f,c){return '<i><u style="width:'+100*f+'%;background:'+c+'"></u></i>'}

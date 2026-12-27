@@ -121,10 +121,11 @@ export function finishWinter(scene,grove,color){
  }
  batches.clear()
 }
-export function tickWinter(x,z){
+export function tickWinter(x,z,low=false){
  for(const tile of tiles){
-  const d=Math.hypot(x-tile.x,z-tile.z),level=d<35?0:d<83?1:2
-  tile.mesh.visible=d<205
+  const d=Math.hypot(x-tile.x,z-tile.z),level=d<(low?23:35)?0:d<(low?58:83)?1:2
+  tile.mesh.visible=d<(low?138:205)
+  tile.mesh.castShadow=d<(low?46:85)
   if(level!==tile.level){setWinterLevel(tile.mesh,tile.name,level);tile.level=level}
  }
 }

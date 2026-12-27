@@ -237,7 +237,7 @@ function nearbyBuildings42(x,z,radius){
 }
 function tickAtlas(dt){
  stepSurface(dt)
- tickWinter(p.x,p.z)
+ tickWinter(p.x,p.z,isTouch&&quality39===1)
  let next=new Set
  for(let o of districtMeshes){if(!o.boundingSphere)o.computeBoundingSphere();let d=o.boundingSphere.center.distanceTo(focus);o.visible=d<o.boundingSphere.radius+185;o.castShadow=d<o.boundingSphere.radius+38
   if(o.userData.winterName)setWinterLevel(o,o.userData.winterName,d<36?0:d<90?1:2)

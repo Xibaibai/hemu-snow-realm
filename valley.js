@@ -144,7 +144,7 @@ function interact(){
  if(!ride&&!lift&&!contest&&!battle){
  storeOffer(offer)
  if(!fn&&riverAt(p.x,p.z)<13.6&&!nearBridge(p.x,p.z))text=frozen42(p.x,p.z)?'桥面湿滑 · T 导电 · F 融冰':'禾木河　R 凝结冰桥'
- }action=fn;$('hint').hidden=!text;$('hint').textContent=text
+ }action=fn;$('hint').hidden=!text;$('hint').textContent=isTouch?text.replace(/^E /,'').replace(/ · E /g,' · ').replace('R 凝结冰桥','冰技能凝结冰桥').replace('T 导电 · F 融冰','雷导电 · 火融冰'):text
 }
 function rent(){if(!progress.rent){if(progress.money<5)return toast('雪币不足 · 到访新店可获得雪币');progress.money-=5;progress.rent=true;save();toast('单板已租好，去滑雪场站旁的缆站')};nav=sites[7]}
 const inn=[INX,INZ,'松烟客栈'],dispatch=centerShop(1,8,'委托板');const destinations=[...sites,...stops,[0,-59,'霜角领地'],centerShop(-4.5,8,'家'),[65,6,'吉克普林'],inn,dispatch]
