@@ -1,5 +1,7 @@
 import atlas42 from './hemumap.json'
 import * as T from 'three'
+import {makeWater,WATER_Y} from './water.js'
+import {atmosphere,wetShoreMaterial,enhanceSky,tickAtmosphere} from './atmosphere.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {hero,villager} from './ranger.js'
 import {wolf} from './beasts.js'
@@ -164,7 +166,7 @@ function paving(image){
  geo.computeVertexNormals()
  let m=mesh(scene,geo,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.21}),OX,0,OZ);m.castShadow=false;winterPaving(m.material)
 }
-const p={x:0,z:2,vx:0,vz:0,face:2.92,air:0,flash:0},state={p,height:b=>floorAt(b.x,b.z),surface:a=>(onSheet(a)||frozen42(a.x,a.z))?'ice':''}
+const p={x:0,z:2,vx:0,vz:0,face:2.92,air:0,flash:0},state={p,height:b=>floorAt(b.x,b.z),surface:a=>(onSheet(a)||frozen42(a.x,a.z))?'ice':waterDepth(a.x,a.z)>.06?'water':''}
 let cat,now=0,angle=0,zoom=26,pitch=.70,drag=null,focus=V(0,2.8,2),cool=0,mode='r',modeTime=-9,aim=V(0,0,-1),animals=[],pool=[],keys=new Set
 const ray=new T.Raycaster,flat=new T.Plane(V(0,1,0),0),pointer=new T.Vector2(0,.7)
 function wolves(){
@@ -202,6 +204,12 @@ onpointermove=e=>{
 }
 onpointerup=()=>drag=null
 function ok(x,z,pad=0){return inWorld(x,z)&&!blocked42(x,z,pad)&&canCross(x,z)}
+function waterDepth(x,z){
+ if(nearBridge(x,z)||frozen42(x,z)||riverAt(x,z)>8.2||z< -1510||z>192)return 0
+ let bed=height(x,z)-.065-limit((8.2-riverAt(x,z))*.62,0,1.2)
+ return max(0,WATER_Y-bed)
+}
+function waterWalk(x,z){return inWorld(x,z)&&!blocked42(x,z,0)&&(canCross(x,z)||waterDepth(x,z)>.035)}
 const lights=[0,1,2,3,4].map(()=>{let l=new T.PointLight(0xff9f49,0,8,1.6);scene.add(l);return l})
 const gem=new T.OctahedronGeometry(1),colors={r:0x55deff,f:0xff5b10,t:0x9c68ff,j:0xe1fbff}
 function shot(x,z,q,start,len,small,k){
@@ -265,12 +273,19 @@ function step(dt){
  let grip=(onSheet(p)||frozen42(p.x,p.z))&&!p.air&&!p.roll&&!p.down?(x||z?5.6:2.25):19
  let follow=1-Math.exp(-grip*dt);if(!ride&&!lift&&!contest)surfaceMotion(dt)
  p.vx+=((x*c+z*s)*l-p.vx)*follow;p.vz+=((z*c-x*s)*l-p.vz)*follow
+ let wet=waterDepth(p.x,p.z)
+ if(wet>0&&!ride&&!lift&&!contest){
+  // Drag and a weak current along the river tangent.
+  let drag=1-Math.exp(-dt*min(5,wet*5)),flow=riverX(p.z+.5)-riverX(p.z-.5)
+  p.vx+=(flow*.42-p.vx)*drag;p.vz+=(.42-p.vz)*drag
+ }
  if(!m&&(x||z))p.face=atan2(p.vx,p.vz)
  if(battle&&onIce(p)) {p.vx=p.vx*.35+(battle.slideX||0)*.65;p.vz=p.vz*.35+(battle.slideZ||0)*.65}
  if(battle){battle.slideX=p.vx;battle.slideZ=p.vz}
- if(ok(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
- if(ok(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
- focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:2.8)+height(p.x,p.z),p.z),1-Math.exp(-(contest?18:9)*dt))
+ if(waterWalk(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
+ if(waterWalk(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
+ riverWater?.tick(dt,now,p,!ride&&!lift&&!contest&&waterDepth(p.x,p.z)>.06)
+ focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:2.8)+floorAt(p.x,p.z)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
  if(battle)focus.lerp(V((p.x+battle.b.x)*.36,1.15,-64+(p.z+65)*.4+(battle.b.z+65)*.34),1-Math.exp(-6*dt))
  cam.position.copy(focus).add(V(s*cos(pitch),sin(pitch),c*cos(pitch)).multiplyScalar(zoom))
  if(battle)combatCamera(dt)
@@ -311,7 +326,7 @@ async function init(){
  draw(.016)
  prepareSpells()
  document.querySelector('#load').remove()
- window.probe={atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
+ window.probe={atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
  if(!window.capture){let last=performance.now();function frameLoop(t){draw(min(.05,max(.001,(t-last)/1000)));last=t;requestAnimationFrame(frameLoop)}requestAnimationFrame(frameLoop)}
 }
 init().catch(e=>{console.error(e.stack);document.querySelector('#load').textContent=e.message})

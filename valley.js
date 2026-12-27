@@ -6,8 +6,8 @@ const crossings=atlas42.roads.filter(a=>a.name?.endsWith('桥')).map(a=>{let [[x
 const sites=[centerShop(0,-4.5,'奶茶铺'),centerShop(-4.6,-3.6,'雪具店'),centerShop(5.3,-3.4,'山货铺'),[-1460,-451,'哈登观景台'],crossings[1].slice(0,3),crossings[0].slice(0,3),[174,-40,'雪道起点'],[62,-40,'雪场缆站'],[-1470,-251,'河西桦林']]
 const totems=[[-1469,-227],[-1470,-243],[-1470,-257],[-1459,-270],[-1476,-262],[-951,-745],[-950,-765],[-950,-751]]
 function height(x,z){return hill(x)+drift(x,z)+relief(x,z)+terrace(x,z)}
-function floorAt(x,z){return height(x,z)+(nearBridge(x,z)?.31:.12)}
-let bus,ride=false,queued=false,station=14,rest=4,travel=0,points=[],board,contest=null,aboardAt=-10,toastEnd=0,nav=null,action,look=false,worldSky,riverMesh,spindrift
+function floorAt(x,z){let d=waterDepth(x,z);return d>.035?max(WATER_Y-d+.04,WATER_Y-.56):height(x,z)+(nearBridge(x,z)?.31:.12)}
+let bus,ride=false,queued=false,station=14,rest=4,travel=0,points=[],board,contest=null,aboardAt=-10,toastEnd=0,nav=null,action,look=false,worldSky,riverWater,spindrift
 let progress={day:1,errand:null,delivered:0,money:8,tea:0,rent:false,fruit:[],best:0,visits:[],sale:0,hat:false}
 const saveKey='hemu.between.2'
 try{Object.assign(progress,JSON.parse(localStorage.getItem(saveKey)||'{}'))}catch{}
@@ -26,6 +26,7 @@ function terrain(){
  scene.fog.density=.0054;cam.far=530;cam.updateProjectionMatrix()
  let panorama=new T.TextureLoader().load(skyURL);panorama.colorSpace=T.SRGBColorSpace;panorama.wrapS=T.RepeatWrapping;panorama.repeat.x=2
  worldSky=new T.Mesh(new T.CylinderGeometry(258,258,209,96,1,true),new T.MeshBasicMaterial({map:panorama,side:T.BackSide,fog:false,depthWrite:false}));worldSky.renderOrder=-5;scene.add(worldSky)
+ enhanceSky(worldSky)
  buildLand()
  let dust=new T.BufferGeometry;dust.setAttribute('position',new T.Float32BufferAttribute(Array.from({length:15000},()=>rand()*56-28),3))
  spindrift=new T.Points(dust,new T.PointsMaterial({color:0xffffff,size:.057,transparent:true,opacity:.85}));scene.add(spindrift)
@@ -162,7 +163,6 @@ function track(dt){
  $('guide').style.cssText='left:'+(50+sin(q)*32)+'%;top:'+(48+cos(q)*29)+'%'
  }else $('guide').textContent=''
  sun.position.set(p.x-17,height(p.x,p.z)+24,p.z+12);sun.target.position.set(p.x,height(p.x,p.z),p.z)
- riverMesh.material.color.setHex(climate.dark>.55?0x216586:0x328fa1)
 
 }
 

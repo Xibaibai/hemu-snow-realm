@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {detailMaterial} from './atmosphere.js'
 import {PI,sin,cos,clamp,hypot} from './world.js'
 export function rng(seed=147){
  return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -8,6 +9,7 @@ const shape=(id,fn)=>cache[id]??=fn()
 export const vec=(...p)=>new T.Vector3(...p)
 const box=shape('cube',()=>new T.BoxGeometry())
 const paint=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+detailMaterial(paint)
 const luminous=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
 export class Form{
  constructor(){this.pos=[];this.norm=[];this.col=[];this.idx=[]}

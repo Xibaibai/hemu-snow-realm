@@ -16,13 +16,22 @@ function snowMat(){
  const m=new T.MeshStandardMaterial({vertexColors:true,roughness:.88})
  m.onBeforeCompile=s=>{
  s.vertexShader='varying vec3 wp;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wp=position;')
- s.fragmentShader='varying vec3 wp;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+ s.fragmentShader=`varying vec3 wp;
+ float snowHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+ float snowNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(snowHash(i),snowHash(i+vec2(1,0)),f.x),mix(snowHash(i+vec2(0,1)),snowHash(i+1.),f.x),f.y);}
+ `+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
  vec2 a=wp.xz;
  float h=sin(a.x*1.2+sin(a.y*.9))+sin(a.y*.68+sin(a.x*2.))+.34*cos(a.y*4.7+a.x*2.3)+.16*cos(a.x*15.+a.y*16.);
  float ice=1.-smoothstep(4.,9.,length(a-vec2(0.,-65.))+.95*h);
  float edge=smoothstep(7.,14.,abs(a.y+40.)+.74*h)*smoothstep(60.,80.,a.x);
  diffuseColor.rgb*=vec3(.98,.99,1.)+h*.036-edge*vec3(.27,.19,.1);
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.13,.26,.39)+h*.035,ice*(.86-.12*h));
+ float footprint=max(fwidth(a.x),fwidth(a.y));
+ float grain=(snowNoise(a*vec2(2.3,6.8))-.5)*(1.-smoothstep(.035,.19,footprint));
+ float driftNoise=snowNoise(a*.23)*.62+snowNoise(a*.71)*.38;
+ diffuseColor.rgb*=.94+.12*driftNoise+grain*.10;
+ `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+ normal=normalize(normal+vec3(dFdx(grain),dFdy(grain),0.)*.16);
  `).replace('#include <opaque_fragment>',`
  vec2 uv=wp.xz*11.;
  float g=fract(52.982*fract(dot(floor(uv),vec2(.06711,.00584))));
@@ -94,8 +103,8 @@ function renderAlpine(){
  if(size.x>960)size.multiplyScalar(scales39[quality39]).floor()
  if(!pass){
  let target=new T.WebGLRenderTarget(size.x,size.y,{depthTexture:new T.DepthTexture(size.x,size.y),samples:0})
- let mat=new T.ShaderMaterial({uniforms:{pic:{value:target.texture},depthMap:{value:target.depthTexture},dims:{value:size}},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
- varying vec2 v;uniform sampler2D pic,depthMap;uniform vec2 dims;
+ let mat=new T.ShaderMaterial({uniforms:{pic:{value:target.texture},depthMap:{value:target.depthTexture},dims:{value:size},invProj:{value:new T.Matrix4()},camWorld:{value:new T.Matrix4()},fogTint:{value:scene.fog.color},fogAmount:{value:scene.fog.density},envTime:atmosphere.time,envSnow:atmosphere.snow},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
+ varying vec2 v;uniform sampler2D pic,depthMap;uniform vec2 dims;uniform mat4 invProj,camWorld;uniform vec3 fogTint;uniform float fogAmount,envTime,envSnow;
  float dist(vec2 p){return .15/(1.-texture2D(depthMap,p).r*.999717);}
  void main(){
  vec3 c=texture2D(pic,v).rgb,b=vec3(0.);
@@ -107,6 +116,15 @@ function renderAlpine(){
  vec3 t=texture2D(pic,v+o*(2.+j*1.5)).rgb;
  b+=t*smoothstep(.78,1.,max(max(t.r,t.g),t.b));}
  c=c*(1.-.092*occ)+b*.042;
+ float raw=texture2D(depthMap,v).r;
+ if(raw<.9999){
+  vec4 q=invProj*vec4(v*2.-1.,raw*2.-1.,1.);q/=q.w;
+  vec3 world=(camWorld*q).xyz;float d=length(q.xyz);
+  float low=exp(-max(0.,world.y-1.5)*.17);
+  float drape=.63+.21*sin(world.x*.071+world.z*.049+envTime*.17)+.16*sin(world.z*.113-envTime*.11);
+  float mist=(1.-exp(-d*.009))*low*drape*(.12+envSnow*.18);
+  c=mix(c,fogTint,mist);
+ }
  c=mix(vec3(dot(c,vec3(.25,.62,.13))),c,1.092);
  c*=1.045-.43*dot(v-.5,v-.5);
  gl_FragColor=vec4(max(c,vec3(0.)),1.);
@@ -116,6 +134,8 @@ function renderAlpine(){
  pass={quad,target}
  }
  pass.quad.material.uniforms.dims.value.copy(size);pass.target.setSize(size.x,size.y)
+ let u=pass.quad.material.uniforms;u.invProj.value.copy(cam.projectionMatrixInverse);u.camWorld.value.copy(cam.matrixWorld);u.fogAmount.value=scene.fog.density
+ riverWater.prepare(r,scene,cam,size,sun,atmosphere.day.value,worldSky.material.map)
  r.setRenderTarget(pass.target);r.render(scene,cam);r.setRenderTarget(null);r.render(pass.quad,cam)
 }
 function trial(){

@@ -191,12 +191,12 @@ export function hero(scene){
     const tw=facing*(1-Math.exp(-(attack?37:18)*dt))
     yaw+=tw
     turn+=(clamp(facing,-1.32,1.32)-turn)*(1-Math.exp(-dt*14))
-    const movingFast=sat(moving/5.6),slip=g.surface(p)==='ice'
-    const next=movingFast*(slip?.36:1)*(attack?.32:1)
+    const surface=g.surface(p),movingFast=sat(moving/5.6),slip=surface==='ice',wade=surface==='water'
+    const next=movingFast*(slip?.36:wade?.67:1)*(attack?.32:1)
     stop=stop*Math.exp(-14*dt)+Math.max(0,run-next)*dt*6
     run+=(next-run)*(1-Math.exp(-dt*17))
     const velYaw=Math.atan2(p.vx,p.vz)
-    const stride=clamp(moving,0,8.31)*dt*(slip?1.57:2.68)
+    const stride=clamp(moving,0,8.31)*dt*(slip?1.57:wade?1.98:2.68)
     phase+=stride
     const motion=sin(phase),pulse=sin(phase*2-.68),breath=sin(t*3.55)
     const u=m?m.age/m.duration:0,contact=m?m.age/m.hit:0
@@ -212,7 +212,7 @@ export function hero(scene){
     root.rotation.y=yaw;if(p.roll){let u=1-p.roll/.39;root.rotation.x=PI*2*ease(u);root.rotation.z=.36*sin(PI*u);root.position.y+=.91*(1-cos(root.rotation.x))}else if(p.down){root.rotation.x=-1.37*sat(p.down*5);root.position.y+=.28*sat(p.down*5)}
     root.scale.setScalar(.95)
     body.position.set(.035*run*motion,centerY,.082*run+pose[1])
-    body.rotation.set(pose[2]+.226*run+.62*swoop-.35*flinch,twist-.165*motion*run,.072*motion*run-.255*turn-.23*swoop+pose[4],'YXZ')
+    body.rotation.set(pose[2]+.226*run+.62*swoop-.35*flinch+(wade?.17:0),twist-.165*motion*run,.072*motion*run-.255*turn-.23*swoop+pose[4],'YXZ')
     head.rotation.set(-.217+.038*breath-.184*run-.58*pose[2]-.28*swoop,-twist*.65+.088*sin(t*1.6)*(1-run)+turn*.29,.04*sin(t*2.21)+.14*turn+.09*flinch)
     const blink=Math.max(0,1-Math.abs((t+1.13)%3.11-1.56)*16)
     for(let i=0;i<2;i++){
@@ -230,7 +230,7 @@ export function hero(scene){
         joint(legs[i].bones,vec(s*.165,centerY+.046,body.position.z),foot,vec(s*.41,0,1),.292)
         const origin=vec(s*.308,.419,.034).applyQuaternion(body.quaternion).add(body.position)
         const hand=arms[i].hand.position
-        hand.set((.46-.22*rollCurl)*s,.718+run*.112+.028*breath,.256+.296*run*q+.22*rollCurl)
+        hand.set((.46-.22*rollCurl+(wade?.09:0))*s,.718+run*.112+.028*breath,.256+.296*run*q+.22*rollCurl)
         const j=i?5:8
         hand.lerp(vec(pose[j],pose[j+1],pose[j+2]),mix)
         hand.sub(origin).clampLength(0,.59).add(origin)

@@ -75,9 +75,11 @@ function stepSurface(dt){
  if(!ride&&!lift&&!contest&&!battle){
  let d=riverAt(p.x,p.z)
  if(d>7&&d<13&&ok(p.x,p.z,.16))flow42.bank=[p.x,p.z]
- if(d<=6.4&&!canCross(p.x,p.z)){
+ let onFloe=frozen42(p.x,p.z)
+ if(flow42.wasFrozen&&!onFloe&&d<=6.4&&!nearBridge(p.x,p.z)){
  let [x,z]=flow42.bank||nearestWalk(p.x,p.z)
  relocate(x,z);toast('冰层消融 · 已回到岸边')
  }
+ flow42.wasFrozen=onFloe
  }
 }

@@ -1,4 +1,4 @@
-# 禾木雪境 4.2 · 沿河人家
+# 禾木雪境 4.3 · 冬日流光
 
 以禾木村为原型的第三人称风格化 3D 开放世界网页游戏。根目录为当前版本源码。
 
@@ -19,6 +19,12 @@
 
 在站点选择线路后按 E 上车。车上打开地图可预约站点。搜索店名或门牌后可指路。河岸施放 R 可搭建临时冰桥，T 可在冰面导电，F 可融冰。滑雪场接驳站可前往缆车，Q 换线，E 上山。
 
+## 4.3 画面与河流
+
+角色可直接进入河水，水阻和河流流向会影响移动。入水会产生水花和波纹，移动会留下尾迹。河面使用菲涅尔反射、屏幕空间反射与折射，河底焦散由太阳光穿过波面后的前向折射光线生成。岸边的湿润程度与水线高度相关。晴天和日照较强时焦散更明显。
+
+全图增加了随时间和天气变化的天空光晕与云层、低空薄雾、地表微细节和建筑材质变化，并按实际降雪量更新雪粒子。F2 可切换画质。反射与折射使用屏幕空间数据，屏幕外的物体会回退到天空反射。河流水动力使用局部二维波动近似。
+
 ## 地图与资料
 
 街道、河道和建筑轮廓 © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，适用 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)。衍生地图数据随 `game-reference.json` 和 `hemumap.json` 提供，并按相同许可提供该地图数据库。
@@ -38,6 +44,6 @@ npm run dev
 
 测试需要 Chrome 或 Chromium。将环境变量 `BROWSER_PATH` 设为浏览器可执行文件的绝对路径，然后运行 `npm test`。测试覆盖地图与商户入口、公交预约、冰面交互、元素技能、委托和滑雪返村。
 
-核心逻辑位于 `main.js`、`valley.js`、`landscape.js`、`bus.js`、`atlas42.js` 和 `weather42.js`。地图准备使用 `prepare-map.mjs`，离线打包使用 `build.mjs`。
+核心逻辑位于 `main.js`、`valley.js`、`landscape.js`、`bus.js`、`atlas42.js` 和 `weather42.js`。水面模拟与光学位于 `water.js`，环境和材质位于 `atmosphere.js`。地图准备使用 `prepare-map.mjs`，离线打包使用 `build.mjs`。
 
-历史版本目录和 Unity 工程保留在工作区。它们拥有独立的入口和说明。
+水面数值测试使用 `node water-test.mjs`，浏览器涉水及着色器测试使用 `node water-browser.cjs`。

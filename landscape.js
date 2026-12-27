@@ -43,6 +43,7 @@ function nearBridge(x,z){
 function canCross(x,z){return riverAt(x,z)>6.4||nearBridge(x,z)||frozen42(x,z)}
 function buildLand(){
  const random=rng(743),m=snowMat()
+ riverWater=makeWater(scene,atlas42.water,riverX);wetShoreMaterial(m,riverWater)
  for(let i=-1960;i<200;i+=120)for(let j=-1560;j<240;j+=120){
  let g=new T.PlaneGeometry(120,120,60,60).rotateX(-A).translate(i+60,0,j+60),a=g.attributes.position,colors=[]
  for(let t=0;t<a.count;t++){
@@ -54,27 +55,16 @@ function buildLand(){
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
  let patch=mesh(scene,g,m,0,0,0);patch.castShadow=false
  }
- let river=new Form,shore=new Form
+ let shore=new Form
  for(let z=-1510;z<192;z+=2){
  let x=riverX(z),u=riverX(z+2)
- river.box((x+u)*.5,-.39,z+1,16+abs(x-u),.19,2.02,0xffffff)
  if(z%2===0)for(let s of [-1,1]){
  if(random()<.29)continue
  let b=x+s*(7.1+random()*2.25);if(nearBridge(b,z))continue
  let h=.23+random()**1.7*1.18,r=.49+random()*.94,w=.57+random()*1.97,a=random()*.63
  shore.rock(b,-.17,z,r,h,w,0x344f63,a).rock(b,h*.51-.095,z,r*.97,h*.51,w*.94,0xe1edff,a,1)
  }}
- riverMesh=river.mesh(scene,new T.MeshPhongMaterial({color:0x318597,shininess:64,specular:0xb4f1ff}));shore.mesh(scene)
- riverMesh.material.onBeforeCompile=shader=>{
- shader.uniforms.clockRiver=uTime
- shader.vertexShader='varying vec2 currentXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncurrentXZ=position.xz;')
- shader.fragmentShader='varying vec2 currentXZ;uniform float clockRiver;\n'+shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
- vec2 q=currentXZ;float t=clockRiver;
- float a=sin(q.x*1.9+sin(q.y*1.31)-t*.64)+sin(q.y*4.1+sin(q.x*2.)-t*1.32);
- float b=sin(q.y*18.+q.x*2.6+a*2.-t*2.6)+sin(q.x*3.9-q.y*.85+t*.7);
- diffuseColor.rgb*=.89+.1*a+.083*b;
- diffuseColor.rgb+=vec3(.32,.51,.55)*smoothstep(1.74,2.,b)*smoothstep(-.5,1.5,a);`)
- }
+ shore.mesh(scene)
  let gravel=new Form
  for(let {path,major,name}of atlas42.roads){
  if(name?.endsWith('桥'))continue

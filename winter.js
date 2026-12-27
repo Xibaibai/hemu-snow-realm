@@ -116,6 +116,7 @@ function winterTick(dt){
  sun.position.set(p.x+24*sin((h-13)*.29),height(p.x,p.z)+13+16*max(0,cos((h-13)*.45)),p.z+14)
  scene.background.copy(tint(5));scene.fog.color.copy(tint(5));scene.fog.density=p.x>66&&abs(p.z+40)<13?.00285+.012*s*s:.0049+.017*s*s
  worldSky.material.color.copy(tint(6))
+ tickAtmosphere(now,sun,climate)
  for(let {o,pane,source,smoke,halo,seed} of homes){
  let warm=limit((dark-seed*.45)*2.4,0,1),near=D(o.x,o.z)<42
  if(pane)pane.material.color.set(0x865e46).lerp(C(0xffdf87),.22+.78*warm)
@@ -133,10 +134,12 @@ function winterTick(dt){
  spindrift.userData.dx=limit(spindrift.position.x-p.x,-28,28)
  spindrift.userData.dz=limit(spindrift.position.z-p.z,-28,28)
  spindrift.position.set(p.x,height(p.x,p.z),p.z)
- for(let j=0;j<v.count;j++){
+ let oldCount=spindrift.userData.active||0
+ for(let j=0;j<count;j++){
+ if(j>=oldCount){v.setXYZ(j,rand()*56-28,rand()*30-5,rand()*56-28);continue}
  let x=v.getX(j)+spindrift.userData.dx+dt*(wind+.61*sin(now+j)),y=v.getY(j)-dt*(1.4+j%5*.49+s),z=v.getZ(j)+spindrift.userData.dz
  v.setXYZ(j,x>28?x-56:x< -28?x+56:x,y< -5?25:y,(z>28?z-56:z< -28?z+56:z)+dt*.21*cos(now+j))}
- v.needsUpdate=true
+ spindrift.userData.active=count;if(count)v.needsUpdate=true
  let dx=p.x-prevX,dz=p.z-prevZ,l=hypot(dx,dz)
  if(l>(.48)){
  if(l<2&&!ride&&!contest&&riverAt(p.x,p.z)>7){
