@@ -28,12 +28,14 @@ function buildWild(){
 function clearWild(){for(let fx of wildEffects)discard(fx.root);wildEffects.length=0}
 function wildStart(){
  startRun(true);let q=contest;q.path=upper?[]:[0];q.speed=6
- Object.assign(q,{wild:true,cd:{},lastX:p.x,lastZ:p.z,collisions:0,flights:0,wind:0,peak:0,bonus:0})
- footer.textContent='A / D 换刃　S 刹车　W 收身　空格 跳　R 冰台　U 风翼　F 融雪　岔口选线 · A 左 D 右'
+ Object.assign(q,{wild:true,cd:{},lastX:p.x,lastZ:p.z,collisions:0,flights:0,wind:0,peak:0,bonus:0,kills:0,startX:p.x})
+ footer.textContent='A / D 换刃　W 收身　S 制动　空格 跳　K 翻转抓板　J 挥刃　B 下板'
 }
 function wildCast(k){
  let q=contest;if(q.cd[k]>now)return
- if(k==='u'){q.wind=1.55;if(!q.air&&!q.bonus){q.air=.01;q.up=3.7}else if(q.air)q.up=max(0,q.up)+2.3;q.cd.u=now+3.3;chime('u');return}
+ if(k==='f'&&caveGate60(q)){
+  q.cave=true;q.cd.f=now+2.6;chime('f');toast('雪门已融 · 驶入蓝冰暗道')
+ }else if(k==='u'){q.wind=1.55;if(!q.air&&!q.bonus){q.air=.01;q.up=3.7*q.stats.jump}else if(q.air)q.up=max(0,q.up)+2.3;q.cd.u=now+3.3;chime('u');return}
  let distance=limit(q.speed*.74+5,7,14),x=p.x-distance*cos(q.heading),z=p.z+distance*sin(q.heading)
  if(p.x>468&&p.x<525&&q.path[2]===1&&k==='r'){
  q.bridge=true;q.speed=max(7,q.speed);q.cd.r=now+3
@@ -62,8 +64,9 @@ function wildHUD(){
  let q=contest
  let segment=sector(p.x)
  let prompt=q.path.length<=segment?'A 左 · '+branches[segment][1]+'　D 右 · '+branches[segment][0]:''
- $('race').innerHTML='<strong>'+Math.round(q.speed*3.6)+'</strong> km/h　'+(districts[sector(p.x)]||'林线')+' · 剩余 '+Math.ceil(p.x-65)+' m · '+Math.floor(q.t)+' 秒 · '+q.path.map((s,i)=>s===0?'双索上站':branches[i][+(s>0)]).join(' / ')+'　碰撞 '+q.collisions+'<br>'+[['r','冰台'],['u','风翼'],['f','融雪']].map(([k,n])=>k.toUpperCase()+' '+(q.cd[k]>now?(q.cd[k]-now).toFixed(1):n)).join('　　 ')
- return prompt?prompt:q.bump>now?'撞击减速 · 换刃绕行':q.air>.1?'腾空 '+q.air.toFixed(1)+' 米'+(q.wind?' · 风翼':''):q.surface||'绕开岩石 · 自由选线'
+ let trail=q.cave&&p.x<910&&p.x>580?'蓝冰暗道':q.path[segment]?branches[segment][+(q.path[segment]>0)]:districts[segment]
+ $('race').innerHTML='<strong>'+Math.round(q.speed*3.6)+'</strong> km/h　'+trail+' · '+Math.ceil(p.x-65)+' m　特技 '+q.style+' · 击退 '+q.kills+'<br>'+[['r','冰台'],['u','风翼'],['f','融雪']].map(([k,n])=>(isTouch?'':k.toUpperCase()+' ')+(q.cd[k]>now?(q.cd[k]-now).toFixed(1):n)).join('　')+(q.chase?'　<b>雪崩 '+Math.ceil(q.chase)+' m</b>':'')
+ return prompt||dangerHint60(q)||(q.bump>now?'撞击减速 · 换刃绕行':q.air>.1?'腾空 '+q.air.toFixed(1)+' 米'+(q.wind?' · 风翼':''):q.surface||'绕开岩石 · 自由选线')
 }
 function rideWild(q,dt){
  for(let i=wildEffects.length-1;i>=0;i--){
@@ -79,20 +82,20 @@ function rideWild(q,dt){
  if(a.k==='f'&&abs(l)<5.6)wet=true
  if(a.k==='r'&&abs(l)<2.55)ramp=max(ramp,2.15*((l+2.55)/5.1)**2)
  }
- if(q.bonus>1.4&&!ramp&&!q.air){q.air=.01;q.up=3.1+q.speed*.23;q.flights++;q.air+=q.bonus}
+ if(q.bonus>1.4&&!ramp&&!q.air){q.air=.01;q.up=(3.1+q.speed*.23)*q.stats.jump;q.flights++;q.air+=q.bonus}
  q.bonus=q.air?0:ramp
  let turn=+keys.has('a')-keys.has('d')
- q.edge+=(turn-q.edge)*h*7
+ q.edge+=(turn-q.edge)*h*7*q.stats.grip
  q.heading+=(q.edge*1.02-q.heading)*h*(q.air?1.7:5)
  q.brake+=(+keys.has('s')-q.brake)*h*8;q.tuck+=(+keys.has('w')-q.tuck)*h*6
  if(x<200&&!keys.has('s')&&!q.air)q.speed=max(4,q.speed);let deep=x>200?q.path.at(-1)>0:abs(z-6)>8||climate.cover>.63
  q.surface=wet?'融雪 · 湿岩减速':ramp?'冰台':q.wind?'风翼推进':deep?'深粉雪':'松雪'
  if(!q.air){
  let friction=x<200&&q.path?.length?.018:wet?.32:ramp?.015:deep?.073+.014*climate.cover:.04
- q.speed=limit(q.speed+h*(9.81*(sin(theta)*cos(q.heading)-friction-.79*q.brake)-(.009-.003*q.tuck)*q.speed**2+(q.wind?6:0)),0,23)
+ q.speed=limit(q.speed+h*(9.81*(sin(theta)*cos(q.heading)-friction-.79*q.brake*q.stats.grip)-(.009-.003*q.tuck)*(q.speed/q.stats.speed)**2+(q.wind?6:0)),0,23*q.stats.speed)
  if(keys.has(' '))q.charge=min(1,q.charge+2*h)
- else if(q.charge){q.air=.01;q.up=2.8+q.charge*3.7;q.charge=0}
- }else if(q.wind)q.speed=min(23,q.speed+4*h)
+ else if(q.charge){q.air=.01;q.up=(2.8+q.charge*3.7)*q.stats.jump;q.charge=0}
+ }else if(q.wind)q.speed=min(23*q.stats.speed,q.speed+4*h)
  let grade=1
  if(x>200&&q.path[sector(x)]<0){
  let dz=(spine(x+.5)-forkSize(x+.5))-(spine(x-.5)-forkSize(x-.5))
@@ -101,7 +104,7 @@ function rideWild(q,dt){
  p.x-=q.speed*cos(theta)*cos(q.heading)*grade*h;p.z+=q.speed*sin(q.heading)*h
  if(q.air){
  q.up-=h*(q.wind?4.2:9.81);q.air+=h*q.up
- if(q.air<=0){q.land=1;q.air=0;q.speed*=.97;chime('land')}
+ if(q.air<=0){q.land=1;q.air=0;q.speed*=.97;landTrick60(q);chime('land')}
  q.peak=max(q.peak,q.air)}
  if(p.x>200)descent(q,h);else if(abs(p.z-6)>15.6){let side=Math.sign(p.z-6);p.z=6+side*15.6;q.heading=-side*.4;q.speed*=.86}
  for(let a of wildObjects)if(D(a.x,a.z)<a.r+.32&&q.air+q.bonus<a.high){
@@ -113,6 +116,7 @@ function rideWild(q,dt){
  board.position.set(p.x,(q.bridge&&trench(p.x,p.z)?hill(p.x)+.25:height(p.x,p.z))+.12+abs(q.edge)*.12+q.air+q.bonus,p.z)
  board.rotation.set(0,-A+q.heading+.92*q.brake,q.slope,'ZXY');board.rotateZ(-q.edge*.49)
  angle=A-q.heading*.18;pitch=.62+.32*limit((p.x-1900)/70,0,1);zoom=16+q.speed*.24;p.face=-A+q.heading;p.vx=p.vz=0
+ poseTrick60(q);skiDanger60(q,dt)
  if(q.wind){
  if(!q.wings){
  q.wings=group(scene);wildEffects.push({k:'w',x:999,z:0,yaw:0,root:q.wings,life:9999})
@@ -122,6 +126,12 @@ function rideWild(q,dt){
  q.wings.position.copy(board.position);q.wings.rotation.y=q.heading;q.wings.visible=true
  }else if(q.wings)q.wings.visible=false
  if(p.x<=65){
- let msg='野雪 · 冰台起飞 '+q.flights+' 次 · 最高 '+q.peak.toFixed(1)+' m · 碰撞 '+q.collisions+' 次'
- let hidden=q.path[2]>0;homeward=false;progress.lastRun={lift:upper?1:2,time:q.t,path:q.path};save();stopRun();toast(hidden?'发现霜角谷 · 北行可遇雪兽，西行回村':'抵达林线驿站 · 沿雪路回村');pitch=.69;zoom=24;angle=0;nav=hidden?[0,-59,'霜角领地']:stops[2];p.vx=p.vz=0}
+ let hidden=q.path[2]>0;homeward=false
+ let xp=Math.floor((q.startX-65)/100)+q.kills*5+min(20,Math.floor(q.style/50))+(q.escaped?15:0)
+ let crystals=q.kills+(q.escaped?1:0)
+ progress.lastRun={lift:upper?1:2,time:q.t,path:q.path,style:q.style,kills:q.kills,cave:!!q.cave,escaped:!!q.escaped}
+ progress.crystals=(progress.crystals||0)+crystals
+ awardXP(xp);save();stopRun()
+ toast((hidden?'霜角谷 · 北行遇雪兽':'林线驿站')+' · 特技 '+q.style+' · 雪晶 +'+crystals+' · 经验 +'+xp)
+ pitch=.69;zoom=24;angle=0;nav=hidden?[0,-59,'霜角领地']:stops[2];p.vx=p.vz=0}
 }

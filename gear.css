@@ -1,0 +1,55 @@
+#gearPanel {
+  color:#edf9ff;background:linear-gradient(150deg,#183c50,#0b1c31 62%);
+  border:1px solid #82b7cb87;border-radius:16px;box-shadow:0 22px 80px #020e24aa;
+  font:14px/1.5 "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;
+  width:min(680px,95vw);max-width:none;max-height:92vh;max-height:92dvh;padding:0;
+}
+#gearPanel[open]{display:flex;flex-direction:column;overflow:hidden}
+#gearPanel::backdrop{background:#071527a8}
+#gearPanel header,#kitTabs,.kitActions,.kitWallet{display:flex;align-items:center;gap:9px}
+#gearPanel header{padding:18px 22px;justify-content:space-between}
+#gearPanel h2{font-size:20px;letter-spacing:.1em;color:#ffe1a0;margin:0}
+#kitLevel,#gearPanel small,#kitHint{color:#bad4e0;font-size:12px}
+.kitWallet{margin-left:auto;gap:17px;margin-right:14px}
+#kitMoney,#kitCrystal{white-space:nowrap}
+#kitCrystal{color:#83e8e6}
+#gearPanel button{box-shadow:none;font:inherit;color:#f1ffff;border-color:#87b4cb69;border-radius:8px;padding:7px 12px;touch-action:manipulation}
+#gearPanel button:disabled{cursor:default;color:#b4c6d3;border-color:#6e889534;background:#0e213280}
+#gearPanel button:focus-visible{outline:2px solid #ffd890;outline-offset:-2px}
+#kitTabs{padding:0 22px 10px;gap:4px;border-bottom:1px solid #4882955c}
+#kitTabs button{flex:1;background:transparent;border:1px solid transparent;color:#bfd3e0;font-weight:bold}
+#kitTabs button:hover{background:#285061}
+#kitTabs button[aria-pressed=true]{background:#ffdb9f;color:#31271a}
+.kitScroll{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:10px 22px;scrollbar-color:#547689 transparent}
+#kitStats{color:#88e7e1;font-weight:bold}
+#kitHint{margin:3px 0 10px}
+.kitRow{display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:12px;padding:12px;background:#1c3a4db0;border:1px solid #2a485b;border-radius:9px;margin:0 0 7px}
+.kitRow.wearing{background:#174552ad;border-color:#57d8cb80}
+.kitRow svg{width:38px;height:38px;margin:0;padding:5px;border-radius:10px;background:#0b2035;stroke:var(--tint);stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;fill:none}
+.kitItem em{display:inline-block;font-size:11px;font-style:normal;border-radius:4px;color:#95ebe1;padding:1px 5px;margin-left:7px;background:#173346}
+.kitItem small,#gearPanel button small{display:block}
+#gearPanel .kitActions button{min-height:40px;font-size:13px;padding:5px 10px}
+#gearPanel .kitActions button:not(:disabled){background:#28546a;border-color:#6195a6}
+#gearPanel .kitActions button:not(:disabled):hover{background:#36677d}
+#gearPanel .kitActions button:not(:disabled) small{color:#ffda94}
+#kitResult{color:#ffe4ac;background:#102637;font-size:12px;padding:10px 22px;border-top:1px solid #4882955c}
+@media(max-width:560px){
+ #gearPanel{font-size:13px}
+ #gearPanel header,#kitResult,#gearPanel .kitScroll{padding:10px 12px}
+ #kitTabs{padding:0 12px 6px}
+ #gearPanel .kitWallet{display:block;margin-right:4px}
+ #gearPanel .kitWallet b{display:block}
+ #gearPanel h2{font-size:17px}
+ #gearPanel .kitRow{grid-template-columns:34px 1fr;gap:5px 9px;padding:9px}
+ #gearPanel .kitActions{grid-column:1/-1;justify-content:end}
+ #gearPanel .kitActions button{flex:1}
+ #gearPanel .kitActions button small{display:inline-block;margin-left:4px}
+}
+@media(max-height:500px){
+ #gearPanel{max-height:96dvh;font-size:13px}
+ #gearPanel header,#kitResult,#gearPanel .kitScroll{padding:6px 12px}
+ #gearPanel h2{display:inline-block;margin-right:10px;font-size:16px}
+ #kitTabs{padding:0 12px 6px}
+ #kitTabs button{padding:5px}
+ .kitRow{padding:6px 10px}
+}

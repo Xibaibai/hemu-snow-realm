@@ -1,0 +1,85 @@
+const {chromium}=require('playwright-core')
+const {pathToFileURL}=require('node:url')
+const path=require('node:path'),assert=require('node:assert/strict')
+
+;(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH||path.resolve('../.test-run/web-renderer/chrome-win/headless_shell.exe'),args:['--enable-gpu','--use-angle=d3d11','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']})
+ try{
+  const page=await browser.newPage({offline:true,viewport:{width:1280,height:720}})
+  const errors=[]
+  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack)})
+  await page.addInitScript(()=>{
+   window.capture=true
+   const key='hemu.between.2'
+   if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify({day:8,money:48,crystals:3,crown:true,gear:{weapon:'bad'},bossWins:[],xp:-2}))
+  })
+  const wait=()=>page.waitForFunction(()=>window.probe,null,{timeout:90000})
+  await page.goto(pathToFileURL(path.resolve('dist/index.html')).href)
+  await wait()
+  const key=k=>page.keyboard.press(k)
+  const shot=async name=>{
+   if(!process.env.SNOW_SHOTS)return
+   await page.evaluate(()=>probe.draw(.016))
+   await page.screenshot({path:path.resolve(process.env.SNOW_SHOTS,name+'.jpg'),quality:92})
+  }
+  await shot('home')
+  const step=n=>page.evaluate(n=>{for(let i=0;i<n;i++)probe.step(.04)},n)
+  const gear=()=>page.evaluate(()=>probe.game().progress)
+  const start=await gear()
+  assert.equal(start.gear.weapon,'steel')
+  assert.equal(start.xp,0)
+  assert.equal(start.day,8)
+  await key('b')
+  await page.keyboard.down('w')
+  await step(11)
+  const state=()=>page.evaluate(()=>({x:probe.p.x,z:probe.p.z,board:probe.board.visible,speed:probe.p.carve?.speed,air:probe.p.carve?.air,valid:probe.waterWalk(probe.p.x,probe.p.z)}))
+  const riding=await state()
+  assert(riding.board&&riding.valid&&riding.speed>1&&Math.hypot(riding.x+1324.5,riding.z+107)>.42,JSON.stringify(riding))
+  await step(16)
+  await shot('village')
+  await page.keyboard.down('Space')
+  await step(10)
+  await page.keyboard.up('Space')
+  await step(4)
+  assert((await state()).air>.2)
+  await page.keyboard.up('w')
+  await key('u')
+  await step(42)
+  assert((await state()).valid)
+  await key('f')
+  await step(2)
+  assert.equal((await state()).speed,0)
+  await key('g')
+  assert(!(await state()).board)
+  await shot('gear')
+  for(const selector of ['[data-forge=steel]','[data-gear=rime]','[data-tab=wear]','[data-gear=hat]','[data-tab=board]','[data-gear=edge]','[data-tab=focus]','[data-gear=r]','#kitClose'])await page.locator(selector).click({timeout:5000})
+  assert.equal((await gear()).money,15)
+  assert.equal((await gear()).crystals,2)
+  await page.reload();await wait()
+  const stats=await page.evaluate(()=>probe.gearStats())
+  assert(stats.attack>1&&stats.speed>1&&stats.spell.r>1&&stats.defense<1)
+  assert.equal((await gear()).gear.ranks.steel,1)
+  for(const i of [0,1,2,3,4]){
+   await key('m')
+   if(!i)await shot('hunts')
+   await page.locator('[data-hunt="'+i+'"]').click({timeout:5000})
+   await step(3)
+   if(i===4)break
+   assert(await page.evaluate(()=>document.getElementById('hint').textContent.includes('挑战')),'challenge '+i)
+   if(i===0){
+    await key('r');await step(38);await key('t');await step(14)
+    assert((await gear()).xp>0,'field combo reward')
+   }
+   await key('e');await step(5)
+   assert.equal(await page.evaluate(()=>probe.duel()?.zone),i)
+   if(i===3)await shot('dragon')
+   await key('h')
+   await step(2)
+   assert(await page.evaluate(i=>Math.hypot(probe.p.x-probe.hunting60[i][0],probe.p.z-probe.hunting60[i][1])<8,i))
+  }
+  await key('b');await key('e')
+  assert(!(await state()).board)
+  assert.deepEqual(errors,[])
+  console.log('Adventure save, equipment, village riding, wild combo, map and four encounters passed')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

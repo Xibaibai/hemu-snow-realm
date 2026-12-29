@@ -18,7 +18,7 @@ function swingSound(){
  clip.play().catch(()=>{})
 }
 function swordStrike(){
- const m=p.action,g=battle
+ const m=p.action,g=battle,stats=gearStats()
  if(g)bladeArc(m.combo)
  let broke=false,blocked=false,landed=false
  for(const a of g?foes():animals){
@@ -27,7 +27,22 @@ function swordStrike(){
   const hit=swordContact(m,D(a.x,a.z),dir-p.face,big,big&&g.phase!=='dazed'&&g.guard>=3)
   if(!hit)continue
   const before=a.hp,wasGuarded=big&&g.guard>=3
-  if(g)strikeEnemy(a,hit.damage,hit.breaks?.38:.08,true)
+  if(g){
+   const shatter=!hit.blocked&&a.chill>now
+   const enchant=!hit.blocked&&stats.element&&m.combo===2
+   let amount=hit.damage*stats.damage
+   if(shatter){
+    amount+=18*stats.spell.r;a.chill=0
+    burst(a.x,a.z,0x87efff,2.8);reaction60('碎冰斩')
+   }
+   if(enchant){
+    const cold=stats.element==='r'
+    amount+=(cold?6:12)*stats.spell[stats.element]
+    if(cold)a.chill=now+1.5
+    if(!shatter)burst(a.x,a.z,cold?0x8bebff:0xff9135,1.9)
+   }
+   strikeEnemy(a,amount,hit.breaks?.38:.08,true)
+  }
   else{a.hp=max(0,a.hp-(m.heavy?2+Math.round(m.charge*4):m.combo===2?3:2));a.stun=.24;a.flash=.13;a.dead=.43}
   if(big){
    broke=hit.breaks&&wasGuarded;blocked=hit.blocked
@@ -62,11 +77,12 @@ function tickAction(m,dt){
   if(m.age>=m.duration)p.action=null
   return
  }
- const phase=advanceSword(m,dt,keys.has('l'))
+ const speed=gearStats().attack
+ const phase=advanceSword(m,dt*speed,keys.has('l'))
  if(phase==='release'){
   swingSound()
   m.advance=.23+.56*m.charge
-  if(!battle)cool=m.duration
+  if(!battle)cool=m.duration/speed
  }else if(phase==='contact')return true
  else if(phase==='end')p.action=null
 }

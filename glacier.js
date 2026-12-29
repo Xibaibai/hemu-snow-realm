@@ -146,7 +146,7 @@ function tickWaves(dt){
   if(t<.82)for(let a of battle?foes():animals){
    if(!a.hp||w.hits.has(a)||hypot(a.x-x,a.z-z)>1+min(6.5,t*16))continue
    w.hits.set(a,t)
-   if(battle)strikeEnemy(a,14,1.55)
+   if(battle){a.chill=now+1.55;strikeEnemy(a,14*gearStats().spell.r,1.55)}
    else a.stun=max(a.stun,1.2)
   }
   if(t>=1.07&&t-dt<1.07)chime('hit')

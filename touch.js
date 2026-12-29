@@ -75,7 +75,8 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
   if(fight){primary=[['menu','技能'],[' ','翻滚'],['l','重击'],['j','剑击'],['escape','暂停']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
   if(next==='end')primary=[['y','再战'],['e','离开']]
   if(next==='pause')primary=[['y','重试'],['escape','继续']]
-  if(ski)primary=next==='wild'?[['r','冰台'],['u','风翼'],['f','融雪'],[' ','跳跃']]:[[' ','跳跃']]
+  if(ski)primary=next==='wild'?[['r','冰台'],['u','风翼'],['f','融雪'],['j','挥刃'],['k','抓板'],[' ','跳跃'],['b','下板']]:[['b','下板'],['k','抓板'],[' ','跳跃']]
+  if(next==='board')primary=[['r','冰台'],['u','顺风'],['f','急停'],['e','互动'],[' ','跳跃']]
   if(next==='ride')primary=[['e','乘车']]
   if(next==='lift')primary=[]
   if(next==='bus')primary=[['1','1 路'],['2','2 路'],['3','3 路'],['e','上车']]
@@ -99,9 +100,9 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
  canvas.addEventListener('lostpointercapture',e=>views.delete(e.pointerId))
  for(const event of ['blur','resize','pagehide'])window.addEventListener(event,reset)
  document.addEventListener('visibilitychange',reset)
- const sync=()=>{pad.hidden=!el('chart').hidden||el('settingsPanel').open;if(pad.hidden)reset()}
+ const sync=()=>{pad.hidden=!el('chart').hidden||el('settingsPanel').open||el('gearPanel').open;if(pad.hidden)reset()}
  const observer=new MutationObserver(sync)
- for(const id of ['chart','settingsPanel'])observer.observe(el(id),{attributes:true,attributeFilter:['hidden','open']})
+ for(const id of ['chart','settingsPanel','gearPanel'])observer.observe(el(id),{attributes:true,attributeFilter:['hidden','open']})
  for(const [id,name] of Object.entries({streetBtn:'街景',mapbtn:'地图',settingsBtn:'画质',close:'返回'}))el(id).textContent=name
  return update
 }

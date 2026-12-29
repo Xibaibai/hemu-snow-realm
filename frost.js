@@ -83,7 +83,7 @@ function pillarCrash(b){
 function stageTick(g,dt){
  let b=g.b
  if(now-g.lastSword>1.9)g.guard=0
- if(b.hp<=756&&g.stage===1){
+ if(b.hp<=.7*g.maxHP&&g.stage===1){
  g.stage=2;g.n=1;g.spawn=0;g.hp=min(100,g.hp+18);say34('冰封 · 双冲撞　F 熔冰',2)
  }
  if(g.stage===2&&now>g.spawn){
@@ -92,10 +92,10 @@ function stageTick(g,dt){
  let t=2*PI*i/3+g.t*.4,x=sin(t)*5,z=-65+cos(t)*5
  if(D(x,z)>1.65&&hypot(b.x-x,b.z-z)>1.9)addIce(x,z,true)}
  }
- if(b.hp<=324&&!g.rage){
+ if(b.hp<=.3*g.maxHP&&!g.rage){
  g.rage=true;g.stage=3;g.hp=min(100,g.hp+18);burst(b.x,b.z,0xff3812,5)
  g.weather={mode:climate.mode,snow:climate.snow,cover:climate.cover};climate.mode=4
- g.n=0;say34('风暴 · 寻找青色安全圈',1.5)
+ g.n=0;say34(g.zone===2?'风暴 · 寻找青色安全圈':'风暴 · 首领加速',1.5)
  }
  for(let i=g.ice.length-1;i>=0;i--){
  let a=g.ice[i];a.life-=dt

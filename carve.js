@@ -50,7 +50,7 @@ function buildSlope(){
 }
 function resetFlags(){flags.forEach((pair,i)=>pair.forEach(o=>o.material.color.set(i%2?0x066fe2:0xee3623)))}
 function stopRun(){
- clearWild();contest=p.carve=null;board.visible=false;keys.clear();$('race').hidden=true;footer.innerHTML=normalHelp;document.body.classList.remove('ski')
+ clearWild();hideSkiEffects60();contest=p.carve=null;board.visible=false;keys.clear();$('race').hidden=true;footer.innerHTML=normalHelp;document.body.classList.remove('ski')
 }
 function summit(){
  stopRun();resetFlags();for(let o of grooves)o.visible=false;p.action=null;nav=null;look=false
@@ -59,14 +59,14 @@ function summit(){
 }
 function startRun(long=false){
  if(!long)summit();$('notice').hidden=true;board.visible=true;keys.clear()
- contest=p.carve={mount:board,speed:3,edge:0,heading:0,air:0,up:0,t:0,score:0,land:0,charge:0,brake:0,tuck:0,passed:[],lastX:p.x,lastZ:p.z}
+ contest=p.carve={mount:board,speed:3,edge:0,heading:0,air:0,up:0,t:0,score:0,land:0,charge:0,brake:0,tuck:0,passed:[],lastX:p.x,lastZ:p.z,stats:gearStats(),style:0,grab:0,slope:slope(p.x)}
  $('race').hidden=false;document.body.classList.add('ski')
- footer.textContent='A / D 换刃　W 收身　S 横板制动　按住空格蓄力，松开跳跃　沿旗门滑至山脚'
+ footer.textContent='A / D 换刃　W 收身　S 横板制动　空格蓄力跳跃　K 翻转抓板　B 下板'
 }
 function skiHUD(){
  let q=contest
  $('race').innerHTML='<strong>'+Math.round(q.speed*3.6)+'</strong> km/h　'+q.t.toFixed(2)+' s　'+Math.ceil(max(0,p.x-65))+' m<br>'+gates.map((_,i)=>'<em style="color:'+(q.passed[i]?'#71ffc7':q.passed[i]===false?'#ff825f':'#819ba8')+'">'+(i<q.passed.length?q.passed[i]?'◆':'×':'◇')+'</em>').join('')
- return q.surface+'　'+(q.air>0?'腾空 '+q.air.toFixed(1)+' m':q.charge>.02?'蓄力 '+Math.round(q.charge*100)+'%':q.brake>.35?'横板制动':abs(q.edge)>.18?(q.edge>0?'左转':'右转')+' '+Math.round(abs(q.edge)*27.5)+'°':p.x<=65+q.speed*1.2?'终点缓冲区':'顺坡')+'　旗门 '+q.score+'/6'
+ return q.surface+'　'+(q.air>0?'腾空 '+q.air.toFixed(1)+' m':q.charge>.02?'蓄力 '+Math.round(q.charge*100)+'%':q.brake>.35?'横板制动':abs(q.edge)>.18?(q.edge>0?'左转':'右转')+' '+Math.round(abs(q.edge)*27.5)+'°':p.x<=65+q.speed*1.2?'终点缓冲区':'顺坡')+'　旗门 '+q.score+'/6 · 特技 '+q.style
 }
 function ski(dt){
  if(!contest)return
@@ -81,18 +81,18 @@ function ski(dt){
  if(!q.air){
  q.brake+=(+keys.has('s')-q.brake)*(1-Math.exp(-h*9))
  q.tuck+=(+keys.has('w')-q.tuck)*(1-Math.exp(-h*7))
- q.edge+=(input-q.edge)*(1-Math.exp(-h*8))
+ q.edge+=(input-q.edge)*(1-Math.exp(-h*8*q.stats.grip))
  let bend=q.edge*(.8-.2*powder)*(1-.6*q.brake)
  q.heading+=(bend-q.heading)*(1-Math.exp(-h*6.2))
- let drag=(.013-.006*q.tuck)*q.speed*q.speed,mu=.039+.112*powder+.046*abs(q.edge)+.74*q.brake
+ let drag=(.013-.006*q.tuck)*(q.speed/q.stats.speed)**2,mu=.039+.112*powder+.046*abs(q.edge)+.74*q.brake*q.stats.grip
  q.speed=max(0,q.speed+h*(9.81*(sin(theta)*cos(q.heading)-mu*cos(theta))-drag))
  if(keys.has(' ')&&p.x>65+q.speed*1.2)q.charge=min(1,q.charge+1.9*h)
- else if(q.charge>0&&p.x>65+q.speed*1.2){q.up=2.3+q.charge*3.4;q.air=.001;q.charge=0}
+ else if(q.charge>0&&p.x>65+q.speed*1.2){q.up=(2.3+q.charge*3.4)*q.stats.jump;q.air=.001;q.charge=0}
  }
  p.x-=q.speed*cos(theta)*cos(q.heading)*h;p.z+=q.speed*sin(q.heading)*h
  if(abs(p.z+40)>10){let side=Math.sign(p.z+40);p.z=-40+10*side;if(q.heading*side>0){q.heading=-side*.22;q.speed*=.72;q.edge=0}}
  if(q.air){q.up-=9.81*h;q.air+=q.up*h
- if(q.air<=0){q.air=0;q.land=1;q.speed*=.975}}
+ if(q.air<=0){q.air=0;q.land=1;q.speed*=.975;landTrick60(q)}}
  let i=q.passed.length
  if(i<6&&p.x<=gateX(i)){
  let z=oldZ+(p.z-oldZ)*(oldX-gateX(i))/(oldX-p.x||1),ok=abs(z-gates[i])<2.35
@@ -103,13 +103,15 @@ function ski(dt){
  q.slope=slope(p.x);p.face=-A+q.heading;p.vx=p.vz=0
  board.position.set(p.x,hill(p.x)+.049+abs(q.edge)*.121+q.air,p.z)
  board.rotation.set(0,-A+q.heading+.98*q.brake,q.slope,'ZXY');board.rotateZ(-q.edge*.48)
+ poseTrick60(q)
  angle=A-q.heading*.12;pitch=.168+q.slope*.64;zoom=15.4+q.speed*.23
  if(p.x<=65){
- p.z=limit(p.z,-49,-31);let reward=q.score*2
+ p.z=limit(p.z,-49,-31);let reward=q.score*2+Math.floor(q.style/150)
  progress.money+=reward;progress.best=max(progress.best,q.score)
  if(q.score===6)progress.perfect=min(progress.perfect||999,q.t)
+ awardXP(q.score*2+Math.min(8,Math.floor(q.style/50)))
  save();stopRun();pitch=.57;angle=A;zoom=17
- toast('滑降 '+q.t.toFixed(2)+' 秒 · '+q.score+'/6 · +'+reward+' 雪币')
+ toast('滑降 '+q.t.toFixed(2)+' 秒 · '+q.score+'/6 · 特技 '+q.style+' · +'+reward+' 雪币')
  }}
 function snowFX(dt){
  let q=contest

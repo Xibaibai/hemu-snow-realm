@@ -119,7 +119,7 @@ function setupTown(){
 }
 function platform(i){return platforms[i]}
 const gates=[-40,-44,-39,-35.8,-41.7,-38]
-function relocate(x,z){p.footing=null;p.fallen=false;flow42.bank=null;flow42.wasFrozen=false;p.x=x;p.z=z;p.vx=p.vz=0;focus.set(x,height(x,z)+2.8,z)}
+function relocate(x,z){leaveBoard60();p.footing=null;p.fallen=false;flow42.bank=null;flow42.wasFrozen=false;p.x=x;p.z=z;p.vx=p.vz=0;focus.set(x,height(x,z)+2.8,z)}
 function go(i){
  if(ride){queued=true;return}
  if(i<0)return
@@ -132,8 +132,8 @@ function interact(){
  if(ride)offer((queued?'下一站下车':boardChoice>=0?'已预约 '+stops[boardChoice][2]+' · E 改下一站':rest>0&&now-aboardAt>1.55?'E 下车':'E 预约下车')+' · '+stops[station][2]+' → '+stops[nextStop()][2],()=>{if((rest>0||travel===0)&&now-aboardAt>1.55){disembark()}else {queued=!queued;boardChoice=-1}})
  if(lift)offer('吉克普林 · '+Math.ceil(25-lift.t)+' 秒抵达山顶',()=>{})
  if(!ride&&!lift&&!contest&&!battle){riverQuestOffer(offer);dailyOffer(offer);if(shopTarget&&D(...shopTarget)<3.3)storeOffer(offer)}if(!contest&&!ride&&!lift&&D(65,6)<5.6)offer((upper?'1 索 · 山顶 约 2.9 km':'2 / 3 索 · 山脊 约 1.9 km')+'　Q 换线 · E 乘坐',mountLift)
- if(D(0,-65)<10)offer('E 挑战霜角 · 南撤可脱战',beginDuel)
- if(!battle&&D(0,-65)<16&&D(0,-65)>=10)offer('E 林缘练习 · 深入北侧可挑战雪兽',()=>{for(let [i,b]of animals.entries())Object.assign(b,{x:i*3-3,z:-55,hp:6,dead:0,stun:0})})
+ huntOffer60(offer)
+ if(!battle&&!contest&&!lift&&!ride&&D(0,-65)<16&&D(0,-65)>=10)offer('E 林缘练习 · 深入北侧可挑战雪兽',()=>{for(let [i,b]of animals.entries())Object.assign(b,{x:i*3-3,z:-55,hp:6,dead:0,stun:0})})
  if(contest)offer(contest.wild?wildHUD():skiHUD(),()=>{})
  for(let [i,[x,z]] of stops.entries())if(D(...platform(i))<5.2||D(x,z)<4.8)offer('E 乘 '+(selected(i)+1)+' 路 · '+stops[i][2]+' · 可选 '+linesAt(i).map(j=>j+1).join('/'),()=>go(i))
  if(D(...sites[3])<6)offer(progress.tea===1?'E 交付热奶茶 · 奖励 16 雪币':'E 远眺禾木村',()=>{
@@ -151,7 +151,9 @@ function interact(){
  storeOffer(offer)
  if(!fn&&riverAt(p.x,p.z)<13.6&&!nearBridge(p.x,p.z))text=frozen42(p.x,p.z)?'桥面湿滑 · T 导电 · F 融冰':'禾木河　R 凝结冰桥'
  if(!fn){let label=villagePhysics?.prompt(p);if(label)offer(label,()=>villagePhysics.interact(p))}
- }action=fn;$('hint').hidden=!text;$('hint').textContent=isTouch?text.replace(/^E /,'').replace(/ · E /g,' · ').replace('R 凝结冰桥','冰技能凝结冰桥').replace('T 导电 · F 融冰','雷导电 · 火融冰'):text
+ }action=fn
+ if(villageRide60)text=boardHint60()+(fn?' · '+text:'')
+ $('hint').hidden=!text;$('hint').textContent=isTouch?text.replace(/^E /,'').replace(/ · E /g,' · ').replace('R 凝结冰桥','冰技能凝结冰桥').replace('T 导电 · F 融冰','雷导电 · 火融冰'):text
 }
 function rent(){if(!progress.rent){if(progress.money<5)return toast('雪币不足 · 到访新店可获得雪币');progress.money-=5;progress.rent=true;save();toast('单板已租好，去滑雪场站旁的缆站')};nav=sites[7]}
 const inn=[INX,INZ,'松烟客栈'],dispatch=centerShop(1,8,'委托板');const destinations=[...sites,...stops,[0,-59,'霜角领地'],centerShop(-4.5,8,'家'),[65,6,'吉克普林'],inn,dispatch]
@@ -159,13 +161,23 @@ function toggle(){
  cancelCharge()
  let el=$('chart');el.hidden=!el.hidden;keys.clear();drag=null
  if(el.hidden)return
+ $('hunts60')?.remove()
  openAtlas()
+ huntsUI60()
  stampsUI()
 }
 $('mapbtn').onclick=$('close').onclick=toggle
 function trailKeys(k){
  if(k==='m'&&(contest||lift)){toast('抵达后可打开地图');return true}if(k==='m'||k==='escape'&&!$('chart').hidden){toggle();return true}
  if(!$('chart').hidden)return true
+ if(k==='b'){toggleBoard60();return true}
+ if(k==='g'){openGear60();return true}
+ if(contest&&skiKey60(k))return true
+ if(villageRide60){
+  if(k==='e')leaveBoard60()
+  else if(['r','u','f'].includes(k)){boardSkill60(k);return true}
+  else if(!['w','a','s','d',' ','c','n'].includes(k))return true
+ }
  if(k==='p'&&!ride&&!contest){stamp();return true}if(k==='n'){advance();return true}if(k==='c'){weatherChange();return true}if(k==='e'){interact();action?.();return true}
  if(k==='v'){if(battle||contest||lift)return true;look=!look;pitch=look?.125:.82;zoom=look?18:29;syncStreetButton();return true}
  if(lift)return true;if(k==='q'&&!contest&&!ride&&D(65,6)<5.6){upper=!upper;interact();return true}if('123'.includes(k)&&!ride){choice=Number(k)-1;toast(k+' 路 · '+lines[choice].map(i=>stops[i][2]).join(' → '));return true}
@@ -179,7 +191,7 @@ function syncStreetButton(){
  if(streetButtonLook!==look){streetButtonLook=look;$('streetBtn').setAttribute('aria-pressed',String(look))}
 }
 function track(dt){
- rideLine(dt);mountainTick(dt);ski(dt);snowFX(dt)
+ rideLine(dt);mountainTick(dt);ski(dt);snowFX(dt);if(villageRide60)villageGlide60(dt)
  syncStreetButton()
  cat.root.visible=!ride&&!lift;
  for(let [i,o] of points.entries()){
@@ -193,7 +205,7 @@ function track(dt){
  let task=nav||riverQuestTarget()||(progress.tea===1?sites[3]:null)
  let name=destinations.filter(([x,z])=>D(x,z)<10).sort(([x,z],[a,b])=>D(x,z)-D(a,b))[0]?.[2]|| (district42(p.x,p.z))
  $('status').textContent=lift?'吉克普林 · 缆车':ride?(service+1)+' 路 · '+stops[station][2]:'禾木 · '+name
- $('task').textContent='第 '+progress.day+' 天　'+progress.money+' 雪币　松果 '+(progress.fruit.length-progress.sale)+'/8　'+(progress.cup?'热奶茶':progress.rent?'已租单板':'自由探索')
+ $('task').textContent='Lv.'+level60()+'　第 '+progress.day+' 天　'+progress.money+' 雪币　松果 '+(progress.fruit.length-progress.sale)+'/8　'+(progress.cup?'热奶茶':progress.rent?'已租单板':'自由探索')
  if(task&&!ride&&!contest&&!lift&&!battle){
  let [x,z,n]=task,[a,b]=D(x,z)<4?task:route(task)||task,q=atan2(a-p.x,b-p.z)-angle
  $('guide').innerHTML='<span style="transform:rotate('+(PI-q)+'rad)">▲</span>'+n+' '+Math.round(D(x,z))+' m'

@@ -12,11 +12,13 @@ function trench(x,z){return x>461&&x<468&&z>spine(x)+16&&z<spine(x)+40}
 function relief(x,z){
  if(x<=200)return 0
  let d=abs(z-spine(x)),r=forkSize(x),edge=max(0,d-r-14)
- return min(1,(x-200)/36)*(max(0,r-12-d)*(.86+.14*cos(x*.12))+edge*(.59+.23*sin(.066*x)+.13*cos(z*.37))+.56*sin(.048*x+.11*z)+.37*sin(.095*x-.08*z)-(trench(x,z)?6:0))
+ const ridge=x<910&&x>580?min(max(0,r-12-d),max(0,abs(z-caveLine60(x))-10)):max(0,r-12-d)
+ return min(1,(x-200)/36)*(ridge*(.86+.14*cos(x*.12))+edge*(.59+.23*sin(.066*x)+.13*cos(z*.37))+.56*sin(.048*x+.11*z)+.37*sin(.095*x-.08*z)-(trench(x,z)?6:0))
 }
 function buildRange(){
  const src=new Form; spruce(src,8,2);src.stick([0,0,0],[0,5,0],.2,0x54312b,.5)
  const tree=src.mesh(null),random=rng(722),dummy=new T.Object3D(),ground=snowMat();ground.vertexColors=false
+ buildIceCave60()
  for(let i=0;i<27;i++){
  let start=200+i*100,root=group(scene),g=new T.PlaneGeometry(100,240,100,120).rotateX(-A),a=g.attributes.position
  for(let j=0;j<a.count;j++){
@@ -27,6 +29,7 @@ function buildRange(){
  let trees=new T.InstancedMesh(tree.geometry,tree.material,86)
  for(let j=0;j<(i>16?0:i>8?9:62);j++){
  let x=start+random()*100,w=forkSize(x),z=spine(x)+(j%2?-1:1)*(j%4<2&&w>20?random()*6:w+14+random()*33)
+ if(x>580&&x<910&&abs(z-caveLine60(x))<12)z=spine(x)-14
  dummy.position.set(x,height(x,z)-.3,z);dummy.rotation.y=random()*6;dummy.scale.setScalar(.55+random()*1.15);dummy.updateMatrix();trees.setMatrixAt(j,dummy.matrix)}
  trees.count=i>16?0:i>8?9:62;trees.castShadow=true;root.add(trees)
  let rail=new Form
@@ -84,14 +87,17 @@ function descent(q,h){
  q.path.push(sign)
  }
  let sign=q.path[i]||0,w=forkSize(x),center=spine(x)+sign*w
+ if(q.cave&&x<910&&x>580)center=caveLine60(x)
  if(!q.bridge&&x<524&&x>468&&sign>0){q.surface='断崖临近 · R 架冰台'}
  if(!q.bridge&&x<=468&&x>461&&sign>0&&!q.air&&q.bonus<1){
  p.x=468.05;q.speed=0;q.surface='断崖边缘 · R 凝结冰桥'
  }
  let limitZ=w>12?10.6:12
+ if(q.cave&&x<910&&x>580)limitZ=8
  if(x>468&&x<487&&sign>0)limitZ=8
  if(q.oldCenter!=null)p.z+=center-q.oldCenter;q.oldCenter=center;let offset=p.z-center
- p.z=center+limit(offset,-limitZ,limitZ)
+ // On a mid-slope remount, ease back onto the line from the current position.
+ p.z=center+offset+limit(limit(offset,-limitZ,limitZ)-offset,-9*h,9*h)
  if(abs(offset)>limitZ)q.heading*=.94
  if(x<236)p.z+=(6-p.z)*h*.98
 }

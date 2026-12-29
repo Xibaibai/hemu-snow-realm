@@ -98,16 +98,69 @@ function sword(parent){
  }
  blade.cone(0,.733,0,.128,1.049,0x387aae,4,.63,.785).cone(0,1.37,0,.082,.24,pale,4,.012,.785)
  blade.rock(0,.176,0,.148,.147,.095,gold)
- blade.mesh(pivot)
+ const steel=group(pivot)
+ blade.mesh(steel)
  const core=new Form()
  for(const s of [-1,1]){
     core.rock(0,.187,s*.078,.078,.09,.041,0x7fffff)
     core.stick([s*.089,.236,0],[s*.054,1.254,0],.024,0xe4ffff,.72)
     core.stick([0,.31,s*.092],[0,1.36,s*.032],.036,0x5be4ff,.37)
  }
- core.mesh(pivot,'glow')
+ core.mesh(steel,'glow')
+ // All blades share the same guard and tip anchors, keeping the trail on the cutting edge.
+ const rime=group(pivot),ember=group(pivot)
+ for(const [mount,heavy] of [[rime,false],[ember,true]]){
+   const h=new Form(),runes=new Form(),edge=heavy?0xff7624:0x7af6ff
+   h.stick([0,-.33,0],[0,.2,0],.052,tan)
+    .rock(0,-.3,0,.08,.12,.08,gold).rock(0,.2,0,.13,.15,.13,gold)
+    .cone(0,.79,0,heavy?.23:.086,1.12,heavy?0x781f2b:0x1770af,4,heavy?.7:.42)
+    .cone(0,1.42,0,heavy?.16:.04,.16,edge,4,.01)
+   for(const s of [-1,1]){
+     h.stick([0,.19,0],[s*.31,.22,0],.069,gold,.59)
+     runes.stick([s*.28,.21,0],[s*(heavy?.29:.18),heavy?.51:.57,0],.071,edge,.02,4)
+     runes.stick([s*(heavy?.226:.088),.26,0],[s*(heavy?.16:.04),1.35,0],.035,edge,.53)
+     for(let i=0;i<3;i++)runes.rock(0,.39+.195*i,s*(heavy?.21-.011*i:.08-.008*i),.043,.075,.025,edge)
+   }
+   h.mesh(mount);runes.mesh(mount,'glow')
+   mount.visible=false
+ }
  const gleam=glow(pivot,0,1.37,0,.517,0x1efaff,.93)
- return {pivot,gleam,tip:group(pivot,0,1.5,0),guard:group(pivot,0,.21,0)}
+ return {pivot,gleam,variants:{steel,rime,ember},tip:group(pivot,0,1.5,0),guard:group(pivot,0,.21,0)}
+}
+function winterClothes(body,head,legs,scarf,blade){
+ const hat=new Form().oval(0,.46,-.04,.535,.307,.485,0xdb4d37,0,20)
+  .oval(0,.352,-.035,.59,.119,.529,pale,0,20).oval(0,.793,-.078,.137,.14,.135,pale)
+  .rock(0,.402,-.554,.085,.096,.043,gold).mesh(head)
+ const collar=new Form().oval(0,.495,0,.455,.163,.399,0x1dbab9,0,18)
+  .oval(.28,.471,-.206,.145,.145,.135,0x1dbab9).mesh(body)
+ const boots=legs.map(({paw})=>new Form()
+  .oval(0,.035,.05,.151,.133,.207,0x325173)
+  .cone(0,.167,0,.151,.1,gold,10,1)
+  .box(0,-.058,.054,.235,.087,.345,0x171932)
+  .box(0,.027,.244,.15,.07,.045,gold).mesh(paw))
+ const cloak=group(body,0,.456,-.274),cloth=new Form()
+ for(let i=-3;i<=3;i++){
+  const x=i*.103,z=-.08*cos(i*.465)
+  cloth.box(x,-.34,z,.112,.69,.074,Math.abs(i)===3?0x694395:0x473085)
+   .box(x,-.67,z,.112,.04,.082,gold)
+ }
+ cloth.rock(0,-.27,-.127,.113,.165,.028,gold).rock(0,-.27,-.145,.076,.11,.028,0x73efff).mesh(cloak)
+ const equip=gear=>{
+  hat.visible=!!gear.hat;cloak.visible=!!gear.cloak;collar.visible=!!gear.scarf
+  for(const boot of boots)boot.visible=!!gear.boots
+  const color=new T.Color(gear.scarf?0x1dbab9:red)
+  scarf.forEach((part,i)=>{
+   if(i===9)return
+   const attr=part.children[0].geometry.attributes.color
+   for(let j=0;j<attr.count;j++)attr.setXYZ(j,color.r,color.g,color.b)
+   attr.needsUpdate=true
+  })
+  for(const [id,model] of Object.entries(blade.variants))model.visible=gear.weapon===id
+  blade.gleam.material.color.set(gear.weapon==='ember'?0xff7219:0x1efaff)
+  blade.style=gear.weapon
+ }
+ equip({weapon:'steel'})
+ return {equip,cloak}
 }
 function trail(scene){
  const count=17,idx=[],geom=new T.BufferGeometry()
@@ -129,7 +182,8 @@ function trail(scene){
     for(let i=0;i<points.length;i++){
       const {p,q,t:time,finisher:f}=points[i],alpha=(1-(t-time)/.118)**1.18
       pos.setXYZ(i*2,p.x,p.y,p.z);pos.setXYZ(i*2+1,q.x,q.y,q.z)
-      colors.setXYZ(i*2,alpha*(f?1.4:.19),alpha*(f?.71:1.1),alpha*(f?.24:1.21));colors.setXYZ(i*2+1,.02*alpha,.07*alpha,.12*alpha)
+      const hot=f||blade.style==='ember'
+      colors.setXYZ(i*2,alpha*(hot?1.4:.19),alpha*(hot?.71:1.1),alpha*(hot?.24:1.21));colors.setXYZ(i*2+1,.02*alpha,.07*alpha,.12*alpha)
     }
     geom.setDrawRange(0,(points.length-1)*6);colors.needsUpdate=pos.needsUpdate=true
  }
@@ -156,17 +210,20 @@ export function hero(scene){
     new Form().box(0,0,-.066,.225,.036,.155,i===9?gold:red).mesh(bit)
     scarf.push(bit)
  }
+ const {equip,cloak}=winterClothes(body,head,legs,scarf,blade)
  const boot=[vec(),vec()],shadow=stain(scene,0x271736,1.75,.8)
  let run=0,yaw=0,phase=0,stop=0,turn=0,prevUser=null
  function update(g,t,dt){
     const p=g.p,m=p.action,k=m?.k,attack=!!m,moving=hypot(p.vx,p.vz),dash=k===' ',melee=k==='j'
     blade.pivot.visible=!p.carve
+    cloak.rotation.x=.42+.67*sat((p.carve?.speed||moving)/10)+.08*sin(t*6)
+    cloak.rotation.z=.08*cos(t*4)+turn*.17
     if(p.carve){
-      const q=p.carve,e=q.edge,air=sat(q.air),speed=sat(q.speed/13),bend=.075*speed+.108*q.charge+.09*q.tuck+.122*q.land+.06*air
+      const q=p.carve,e=q.edge,air=sat(q.air),speed=sat(q.speed/13),grab=sat(q.grab||0),bend=.075*speed+.108*q.charge+.09*q.tuck+.122*q.land+.06*air
       root.position.copy(q.mount.position);root.quaternion.copy(q.mount.quaternion);root.rotateY(-PI/2);root.scale.setScalar(.95)
       root.translateY(.119)
-      body.position.set(.046+.064*q.tuck,.536-bend,-e*.065)
-      body.rotation.set(.16+.29*q.tuck+.04*e,.56-e*.15,-.08-.12*q.tuck+.13*air,'YXZ')
+      body.position.set(.046+.064*q.tuck+.12*grab,.536-bend-.14*grab,-e*.065+.08*grab)
+      body.rotation.set(.16+.29*q.tuck+.04*e+.62*grab,.56-e*.15,-.08-.12*q.tuck+.13*air-.62*grab,'YXZ')
       head.rotation.set(-.22-.17*q.tuck,.88+e*.19-.48*q.brake,.08+e*.16)
       for(let i=0;i<2;i++){
        const d=i?1:-1,foot=legs[i].paw.position
@@ -174,6 +231,7 @@ export function hero(scene){
        joint(legs[i].bones,vec(.18*d,body.position.y+.034,body.position.z),foot,vec(d*.51,0,1),.292)
        const origin=vec(d*.308,.419,.034).applyQuaternion(body.quaternion).add(body.position),hand=arms[i].hand.position
        hand.set(d*(.69-.17*q.tuck-.13*q.charge),body.position.y+.26+d*e*.23+.27*air+.05*sin(t*5+i)-.09*q.tuck,-.16*d+.19-.28*e)
+       if(grab&&i)hand.lerp(vec(.64,-.045,.23),grab)
        joint(arms[i].bones,origin,hand,vec(d*.5,-1,-.4),.289)
        ears[i].rotation.x=-.16-.31*speed+.07*sin(t*12+i);eyes[i].scale.y=.98-.84*Math.max(0,1-Math.abs(t%3-1.5)*15)
       }
@@ -206,7 +264,9 @@ export function hero(scene){
     const swoop=dash?sin(PI*sat(u)):0
     const flinch=sat(p.flash/.13),fin=melee&&m.combo===2,sign=melee&&m.combo===1?-1:1
     const pose=sample(m,dt,moving,turn,p.flash),mix=pose.weight
-    const twist=pose[3]
+    const thrust=melee&&blade.style==='rime'&&!fin&&!m.heavy?strike:0
+    const sweep=melee&&blade.style==='ember'&&!fin&&!m.heavy?mix:0
+    const twist=pose[3]+.3*sweep*sign*sin((u-.25)*PI)
     const rollCurl=p.roll?sin(PI*p.roll/.39):0
     const centerY=pose[0]-.19*rollCurl+.073*run*(pulse+.66)+breath*.014-.16*swoop-stop*.14-.31*sit-.065*push
     root.position.set(p.x,g.height(p)+p.air,p.z)
@@ -255,6 +315,7 @@ export function hero(scene){
         hand.set((.46-.22*rollCurl+(wade?.09:0))*s,.718+run*.112+.028*breath,.256+.296*run*q+.22*rollCurl)
         const j=i?5:8
         hand.lerp(vec(pose[j],pose[j+1],pose[j+2]),mix)
+        if(i&&thrust)hand.lerp(vec(.18,.97,.78),thrust)
         hand.lerp(vec(s*.49,.128,-.26),sit)
         hand.lerp(vec(s*.71,1.08,.16),flail)
         hand.lerp(vec(s*.39,.19,.33),push)
@@ -264,6 +325,8 @@ export function hero(scene){
     let az=.98+.1*breath+.97*run,el=.52+.067*sin(t*2.41)+.13*run*motion
     if(dash){az+=swoop*1.37;el-=swoop*.43}
     az+=(pose[11]-az)*mix;el+=(pose[12]-el)*mix
+    az*=1-thrust;el*=1-thrust
+    az+=sweep*.47*sign*sin((contact-1)*PI*.73);el*=1-.76*sweep
     az+=(1.48-az)*sit
     el+=.29*flail
     blade.pivot.quaternion.setFromUnitVectors(yaxis,vec(sin(az)*cos(el),sin(el),cos(az)*cos(el)))
@@ -278,7 +341,7 @@ export function hero(scene){
     shadow.scale.set(1.87,1,1.39);shadow.renderOrder=-15
     return {phase,run,foot:legs[cos(phase)>0?0:1].paw}
  }
- return {root,update,blade,body,head,legs,arms}
+ return {root,update,blade,body,head,legs,arms,equip}
 }
 export function villager(scene,n){
  const root=group(scene),body=group(root),head=group(body,0,.91,.07)

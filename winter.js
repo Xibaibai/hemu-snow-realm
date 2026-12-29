@@ -179,7 +179,7 @@ function winterTick(dt){
  }
  let dx=p.x-prevX,dz=p.z-prevZ,l=hypot(dx,dz)
  if(l>(.48)){
- if(l<2&&!ride&&!contest&&riverAt(p.x,p.z)>7){
+ if(l<2&&!ride&&!contest&&!villageRide60&&riverAt(p.x,p.z)>7){
  let q=atan2(dx,dz),offset=++printIndex%2?.145:-.145
  let x=p.x+offset*cos(q),z=p.z-offset*sin(q)
  if(!lift&&!p.air&&!p.fallen&&nature.sample(x,z).depth>.004){

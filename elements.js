@@ -59,10 +59,16 @@ function silk38(e,color,n=48){
 }
 function unleash(k){
  let marks=foes38().filter(a=>D(a.x,a.z)<14).sort((a,b)=>D(a.x,a.z)-D(b.x,b.z))
- let local=k==='t'||k==='u',target=battle?.b||marks[0]
+ const well=battle&&k==='i'&&elements.find(e=>e.k==='o'&&e.t<2.6)
+ let local=k==='t'||k==='u',target=well||battle?.b||marks[0]||(!showcase&&closestWild60(12))
  let x=local?p.x:target?.x??p.x+sin(p.face)*5,z=local?p.z:target?.z??p.z+cos(p.face)*5
  let y=floorAt(x,z),root=group(scene,x,y,z),col=palette38[k],r={t:5,f:5,u:8,i:4.4,o:5}[k]
- let e={k,x,y,z,r,col,root,t:0,life:{f:5,u:1.26,t:1.56,i:6.06,o:3.35}[k],marks,hit:new Set(),tick:0}
+ let e={k,x,y,z,r,col,root,t:0,life:{f:5,u:1.26,t:1.56,i:6.06,o:3.35}[k],marks,hit:new Set(),tick:0,well}
+ if(battle&&k==='u'){
+  const fire=elements.find(a=>a.k==='f'&&!a.done&&hypot(x-a.x,z-a.z)<r+a.r)
+  if(fire)fireTwister60(fire)
+ }
+ if(well){well.linked=true;reaction60('星陨坍缩')}
  e.ground=ground38(e)
  e.light=spellLamp(col);root.add(e.light)
  e.bits=new T.InstancedMesh(gem,new T.MeshBasicMaterial({color:0xffffff}),180)
@@ -114,7 +120,9 @@ function shock38(e,t){
   let intensity=unit37((1.34-u)*2)*unit37(u*13)*(.65+.35*sin(33*u)**2)
   flash.position.copy(to);flash.scale.setScalar(4*intensity)
   if(u>.16&&b.hp&&!e.hit.has(b)){
-   e.hit.add(b);damage38(b,15,.35,3);chime('hit')
+   const ice=battle&&(onSheet(b)||onIce(b)||b.chill>now)
+   e.hit.add(b);damage38('t',b,ice?37:15,ice?.58:.35,3);chime('hit')
+   if(ice){reaction60('冰雷传导');burst(b.x,b.z,0x7bffff,2)}
    if(onSheet(b))b.stun=max(b.stun,.58)
   }
   let seed=Math.floor(t*19)+i*49,dx=to.x-from.x,dz=to.z-from.z,l=hypot(dx,dz)||1
@@ -150,8 +158,8 @@ function shock38(e,t){
   from=to
  }
 }
-function damage38(a,n,stun,training=1){
- if(battle)strikeEnemy(a,n,stun)
+function damage38(k,a,n,stun,training=1){
+ if(battle)strikeEnemy(a,n*gearStats().spell[k],stun)
  else {a.hp=max(0,a.hp-training);a.flash=.13;a.stun=max(stun,a.stun);a.dead=.43}
 }
 function field38(e,dt){
@@ -162,17 +170,17 @@ function field38(e,dt){
   let dx=x-a.x,dz=z-a.z,d=hypot(dx,dz)
   if(d>r*(wind?min(1,t/.405):1)+1)continue
   if(wind&&!e.hit.has(a)){
-   e.hit.add(a);damage38(a,11,.26,2)
+   e.hit.add(a);damage38(k,a,11,.26,2)
    let push=a===battle?.b?.9:3
    a.x-=dx*push/(d||1);a.z-=dz*push/(d||1)
    if(battle&&a!==battle.b)a.lift=.6
   }
   if(!wind&&!meteor){
-   let pull=min(1,dt*(a===battle?.b?.32:2.3))
+   let pull=min(1,dt*(a===battle?.b?.32:2.3)*(e.linked?3:1))
    a.x+=dx*pull;a.z+=dz*pull
-   if(fire&&e.tick<=now)damage38(a,4,0)
+   if(fire&&e.tick<=now)damage38(k,a,4,0)
   }
-  if(t>=end&&!wind&&!fire)damage38(a,meteor?36:23,.5,4)
+  if(t>=end&&!wind&&!fire)damage38(k,a,meteor?(e.well?76:36):23,.5,4)
  }
  if(e.tick<=now)e.tick=now+.43
  if(t>=end){
