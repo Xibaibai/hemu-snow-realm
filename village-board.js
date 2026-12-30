@@ -1,5 +1,43 @@
-// Use the same physical board and rider pose as the downhill courses.
-let villageRide60=null
+// Free riding uses world coordinates continuously from the summit to the village.
+// Only an explicit race entry selects the older guided descent.
+let villageRide60=null,rideFX62
+const material62={hard:'硬雪',powder:'粉雪',deep:'深雪',ice:'冰面',wood:'木桥'}
+const tricks62={k:'grab',i:'front',o:'back',j:'360',l:'720'}
+const home62=[OX-4.5,OZ+8,'我的木屋']
+const terrain62={
+ gap:trench,
+ wet:(x,z)=>waterDepth(x,z)>.06,
+ clear:(x,z,y)=>world61.canStand(x,z,y,.24)||trench(x,z),
+ floor(x,z,y,air){
+  return world61.support(x,z,y+(air?0:.26),.24).y
+ },
+ pass(x,z,q){
+  if(!q.air&&this.wet(x,z))return false
+  if(trench(x,z))return q.air>0
+  if(q.air&&trench(q.x,q.z)&&floorAt(x,z)>q.y+.18)return false
+  const y=q.air?q.y:this.floor(x,z,q.y,false)
+  return world61.canStand(x,z,y,.24)
+ },
+ read(q){
+  const {x,z,y}=q
+  const top=world61.support(x,z,y+.26,.24)
+  const s=nature.sample(x,z)
+  const pack=s.depth*(1-.8*(s.track||0))
+  const bridge=nearBridge(x,z)
+  const surface=top.kind==='roof'?'hard':top.kind!=='ground'||bridge?'wood':
+   frozen42(x,z)||onSheet(p)||s.ice>.01?'ice':pack>.2?'deep':pack>.055?'powder':'hard'
+  // Reject a discontinuity at an eave or the rim of a ravine. The next
+  // support query handles the drop independently of the ground normal.
+  const sample=(a,b)=>{
+   const o=world61.support(a,b,top.y+.68,.24)
+   if(o.object!==top.object||abs(o.y-top.y)>.9)return top.y
+   return o.y
+  }
+  q.roof=top.kind==='roof'
+  return {surface,gx:(sample(x+.45,z)-sample(x-.45,z))/.9,
+   gz:(sample(x,z+.45)-sample(x,z-.45))/.9}
+ }
+}
 function leaveBoard60(){
  const q=villageRide60
  if(!q)return
@@ -7,18 +45,29 @@ function leaveBoard60(){
  board.visible=false
  p.vx=p.vz=0
  pitch=q.pitch;zoom=q.zoom
+ controller61.place(q.y)
  keys.clear()
  footer.innerHTML=normalHelp
  document.body.classList.remove('gliding')
  $('boardBtn').textContent=isTouch?'滑雪':'滑雪 B'
+ $('ride62').hidden=true
+}
+function dismount62(){
+ if(villageRide60?.air){toast('落地后再下板');return false}
+ leaveBoard60()
+ return true
 }
 function launchBearing60(){
- // The front porch faces a stack of barrels. Turn toward the nearest open lane.
+ // Face the view on open ground. Find an open lane near the crowded porch.
  let best=angle+PI,clear=0
  for(let i=0;i<=16;i++)for(const side of [-1,1]){
   const bearing=angle+PI+side*i*PI/16
-  let distance=.25
-  while(distance<=4.5&&ok(p.x+sin(bearing)*distance,p.z+cos(bearing)*distance,.12))distance+=.25
+  let distance=.045
+  while(distance<=4.5){
+   const x=p.x+sin(bearing)*distance,z=p.z+cos(bearing)*distance
+   if(!world61.canStand(x,z,floorAt(x,z),.24)||terrain62.wet(x,z))break
+   distance+=distance<.5?.045:.15
+  }
   if(distance>clear){best=bearing;clear=distance}
   if(distance>4.5)return best
  }
@@ -27,78 +76,91 @@ function launchBearing60(){
 function toggleBoard60(){
  if(!simReady||practice||ride||lift||battle||!$('chart').hidden||$('gearPanel').open)return
  if(contest){exitWild60();return}
- if(villageRide60){leaveBoard60();return}
- if(controller61?.busy()||p.motion&&(!p.motion.grounded||p.motion.y>floorAt(p.x,p.z)+.35))return toast("回到地面再穿雪板")
- if(p.fallen||waterDepth(p.x,p.z)>.06)return toast('站稳后在岸上或冰面起滑')
- if(!ok(p.x,p.z,.09))return toast('雪板放不下 · 往空地走几步')
- const rolling=hypot(p.vx,p.vz),bearing=atan2(p.vx,p.vz),pushing=keys.has('w')
- cancelCharge();p.action=null;p.vx=p.vz=0;keys.clear();controller61.reset()
- if(resumeWild60())return
- const q=villageRide60=p.carve=startMotion(p.x,p.z,rolling>1.2?bearing:launchBearing60())
- q.speed=rolling;if(pushing)keys.add("w")
- Object.assign(q,{mount:board,zoom,pitch})
- angle=q.heading-PI;look=false;zoom=16;pitch=.68
+ if(villageRide60){dismount62();return}
+ if(controller61.busy()||p.motion&&!p.motion.grounded)return toast('站稳后再穿雪板')
+ const y=p.motion?.y??floorAt(p.x,p.z)
+ const roof=world61.support(p.x,p.z,y+.05,.24).kind==='roof'
+ if(p.fallen||!roof&&terrain62.wet(p.x,p.z))return toast('站稳后在岸上或冰面起滑')
+ if(!world61.canStand(p.x,p.z,y)||!roof&&!ok(p.x,p.z,.09))return toast('雪板放不下 · 往空地走几步')
+ const rolling=hypot(p.vx,p.vz)
+ const heading=rolling>1.2?atan2(p.vx,p.vz):roof?p.face:p.x>66?-A:launchBearing60()
+ const q=villageRide60=p.carve=startMotion(p.x,p.z,heading,y)
+ Object.assign(q,{mount:board,zoom,pitch,vx:p.vx,vz:p.vz,speed:rolling,stats:gearStats(),roof})
+ cancelCharge();p.action=null;p.vx=p.vz=0
+ for(const key of keys)if(!['w','a','s','d'].includes(key))keys.delete(key)
+ controller61.reset()
+ angle=heading-PI;look=false;zoom=11.5;pitch=.47
  board.visible=true
  document.body.classList.add('gliding')
  $('boardBtn').textContent=isTouch?'下板':'下板 B'
- footer.textContent='W 蹬雪　A / D 转向　S 刹车　空格 蓄力跳　R 冰桥　U 顺风　F 急停　B 下板'
+ $('ride62').hidden=false
+ footer.textContent='W 蹬雪　A / D 压刃　S 制动　空格 蓄力跳　R 冰桥 / 起跳　U 顺风　F 急停　H 回家导航　B 下板'
+ q.help=footer.textContent
  villageGlide60(0)
- toast(isTouch?'上推加速，左右转向，下拉制动':'自由滑雪 · 沿街滑行，E 下板互动')
+ toast(isTouch?'上推蹬雪，左右转向，下拉制动':'自由滑雪 · 松开空格起跳，腾空后可做特技')
+}
+function guideHome62(){
+ nav=home62;routeCache=tripGoal=shopTarget=null;homeward=false
+ toast('已标记我的木屋 · 沿箭头返回集市')
+}
+function summitRide62(){
+ if(ride||lift||contest||battle||practice)return
+ startPracticeReset62()
+ relocate(2746,6)
+ angle=A;p.face=-A;nav=home62
+ toggleBoard60()
+}
+function enterCourse62(){
+ if(ride||lift||contest||battle||practice||p.x<=66||p.x<200&&abs(p.z-6)>=20)return
+ if(villageRide60?.air||p.motion&&!p.motion.grounded||p.fallen||p.action||controller61.busy())return toast('站稳后再进入野雪赛')
+ leaveBoard60()
+ controller61.reset()
+ resumeWild60()
 }
 function boardSkill60(k){
  const q=villageRide60
  if(q.cd[k]>now)return
  q.cd[k]=now+({r:3,u:4,f:1.5})[k]
  if(k==='r'){
-  nature.spell('r',p.x,p.z,5)
-  iceWave()
+  nature.spell('r',p.x,p.z,5);iceWave()
   if(riverAt(p.x,p.z)<13.6)riverSpell()
-  else {q.up=4.8*gearStats().jump;q.air=.01;q.charge=0}
+  else takeOff(q,5.5*q.stats.jump)
  }else if(k==='u'){
   q.wind=now+1.6;unleash('u')
  }else{
-  q.speed=0;q.wind=0;unleash('f')
+  q.vx=q.vz=q.speed=q.wind=0;q.freeze=.36;unleash('f')
  }
  hitWild60(k)
 }
 function villageGlide60(dt){
  const q=villageRide60
- const dx=sin(q.heading),dz=cos(q.heading)
- const icy=frozen42(p.x,p.z)||onSheet(p)
- const slope=Math.atan(floorAt(p.x+.5*dx,p.z+.5*dz)-floorAt(p.x-.5*dx,p.z-.5*dz))
- const powder=limit(nature.sample(p.x,p.z).depth/.28,0,1)
- rideMotion(q,dt,{...gearStats(),slope,powder,icy,charge:keys.has(' '),push:keys.has('w'),
-  brake:keys.has('s'),turn:+keys.has('a')-keys.has('d'),wind:q.wind>now})
- const x=p.x,z=p.z,dist=q.speed*dt*cos(slope)
- // Sweep the board in short steps so thin fences and river banks cannot be skipped.
- const pieces=Math.max(1,Math.ceil(dist/.16))
- for(let i=0;i<pieces;i++){
-  const u=p.x+sin(q.heading)*dist/pieces,v=p.z+cos(q.heading)*dist/pieces
-  const pass=(a,b)=>ok(a,b,.09)&&waterDepth(a,b)<.06&&!(a>200&&trench(a,b))
-  if(pass(u,v)){p.x=u;p.z=v;continue}
-  if(pass(u,p.z)&&abs(u-p.x)>.01)p.x=u
-  else if(pass(p.x,v)&&abs(v-p.z)>.01)p.z=v
-  else{q.speed=0;q.wind=0;break}
-  q.speed*=.92
+ rideMotion(q,dt,{...q.stats,charge:keys.has(' '),push:keys.has('w'),brake:keys.has('s'),
+  turn:+keys.has('a')-keys.has('d'),wind:q.wind>now},terrain62)
+ p.x=q.x;p.z=q.z;p.face=q.heading
+ if(q.splash){
+  leaveBoard60();toast('落入河中 · 已收板，涉水到岸边后再起滑');return
  }
- q.distance+=hypot(x-p.x,z-p.z)
- if(!q.air&&q.distance>.24){
-  nature.track(p.x,p.z,.24,.94);q.distance=0
-  if(q.speed>3){
-   const spray=flakes[sprayIndex++%flakes.length]
-   spray.position.copy(board.position);spray.visible=true;spray.scale.setScalar(.038+skiRand()*.045)
-   spray.userData={life:.36,vy:1+skiRand()*2+q.brake,vz:(skiRand()-.5)*3}
-  }
- }
- p.face=q.heading
- board.position.set(p.x,floorAt(p.x,p.z)+q.air+.085+abs(q.edge)*.08,p.z)
- board.rotation.set(-slope,q.heading,-q.edge*.34,'YXZ')
- if(!drag)angle+=atan2(sin(q.heading-PI-angle),cos(q.heading-PI-angle))*(1-Math.exp(-6*dt))
- if(p.x>200){leaveBoard60();resumeWild60()}
+ if(q.message)toast(q.message)
+ board.position.set(p.x,q.y+.085+abs(q.edge)*.08,p.z)
+ board.rotation.set(-q.slope,q.heading,q.bank-q.edge*.36,'YXZ')
+ poseTrick(board,q)
+ if(!drag)angle+=atan2(sin(q.heading-PI-angle),cos(q.heading-PI-angle))*(1-Math.exp(-5*dt))
+ const progress=limit(q.speed/22,0,1)
+ $('speed62').textContent=Math.round(q.speed*3.6)
+ $('snow62').textContent=q.air?'腾空 '+q.air.toFixed(1)+' m':q.roof?'屋顶积雪':material62[q.surface]
+ $('points62').textContent=q.style+' 分'
+ $('meter62').style.transform='scaleX('+(q.charge||progress)+')'
+ $('ride62').classList.toggle('charging',q.charge>0)
+ if(q.air&&!isTouch)footer.textContent='I 前空翻　O 后空翻　J 转体 360°　L 转体 720°　K 抓板　落地前松开转向'
+ else if(q.wasAir&&!isTouch)footer.textContent=q.help
+ q.wasAir=q.air>0
 }
 function boardHint60(){
  const q=villageRide60
- const skill=Object.entries(q.cd).find(([,until])=>until>now)
- const cooling=skill?'　'+({u:'风',r:'冰',f:'火'})[skill[0]]+' '+(skill[1]-now).toFixed(1)+'s':''
- return Math.round(q.speed*3.6)+' km/h　'+(q.air?'腾空 '+q.air.toFixed(1)+' m':q.wind>now?'顺风':q.brake>.4?'制动':q.charge?'蓄力 '+Math.round(q.charge*100)+'%':'自由滑雪')+cooling
+ if(q.air)return q.trick?.label||(isTouch?'点按特技 · 落地前松开转向':'选择一项空中特技')
+ if(q.charge)return '蓄力 '+Math.round(q.charge*100)+'% · 松开起跳'
+ if(q.brake>.4)return '制动'
+ if(q.wind>now)return '顺风加速'
+ if(p.x>66&&!isTouch)return '自由选线 · Z 进入野雪赛'
+ return q.speed<.4?(isTouch?'上推起滑':'W 蹬雪起滑'):'自由滑雪'
 }

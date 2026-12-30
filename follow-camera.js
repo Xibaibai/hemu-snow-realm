@@ -18,11 +18,15 @@ function clearance(world,start,dir,zoom){
 export function createFollowCamera({cam,focus,world}){
  const baseFov=cam.fov,target=new Vector3(),dir=new Vector3()
  let length=0,vertical=0,tilt=0,enabled=false
- return function follow({dt,p,angle,zoom,pitch,look,active,shake=1}){
-  const m=p.motion
-  const speed=active&&!look?Math.hypot(p.vx,p.vz):0
-  const widen=clamp((speed-4.9)/3.3,0,1)
-  const fov=baseFov+4.2*widen
+ return function follow({dt,p,angle,zoom,pitch,look,active,ride,shake=1}){
+  const m=ride||p.motion
+  const speed=active&&!look?(ride?.speed??Math.hypot(p.vx,p.vz)):0
+  const widen=ride?clamp((speed-4)/18,0,1):clamp((speed-4.9)/3.3,0,1)
+  const fov=baseFov+(ride?8:4.2)*widen
+  if(ride){
+   zoom+=5.5*widen
+   pitch+=clamp(-ride.slope*.74,-.18,.57)
+  }
   if(Math.abs(fov-cam.fov)>.001){
    cam.fov+=(fov-cam.fov)*ease(6,dt)
    cam.updateProjectionMatrix()
@@ -36,7 +40,7 @@ export function createFollowCamera({cam,focus,world}){
   tilt+=((grip?-.23:descent*.24)-tilt)*ease(7,dt)
   // Main focus already lags behind planar motion. Filter jump height once
   // more and partially anticipate long drops so the landing stays visible.
-  vertical+=(focus.y-vertical)*ease(m.grounded?17:7,dt)
+  vertical+=(focus.y-vertical)*ease(ride?22:m.grounded?17:7,dt)
   target.copy(focus)
   target.y=vertical-.65*descent
   const sin=Math.sin(angle),cos=Math.cos(angle)

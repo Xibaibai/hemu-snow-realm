@@ -14,3 +14,15 @@
 @media(max-width:1050px){#top{max-width:55vw;gap:4px}#top button{padding:6px 9px} footer{font-size:11px}}
 @media(max-width:740px){.mobile #top{max-width:49vw}.mobile #notice{top:30%;max-width:65vw}.mobile #race{font-size:10px;line-height:1.3}}
 @media(orientation:portrait){.mobile #field60{bottom:calc(var(--b) + 183px);max-width:85vw}.mobile #race{max-width:calc(100vw - 110px)}}
+#ride62{position:fixed;left:20px;bottom:68px;color:#c9e0ec;background:#102638ed;padding:7px 13px 12px;border:1px solid #a8dcf07a;border-radius:10px;font-size:12px;font-variant-numeric:tabular-nums;pointer-events:none}
+#ride62 strong{font-size:29px;color:#fff2ce;letter-spacing:-1px}
+#ride62 b{color:#a2ebef;margin:0 12px}
+#ride62 i{display:block;height:4px;margin-top:5px;background:#486172;border-radius:3px;overflow:hidden}
+#ride62 em{display:block;height:100%;background:#86e1e3;transform-origin:left}
+#ride62.charging em{background:#ffd58e}
+#chart #summit62{border-color:#87d4d8;color:#a4eff1}
+.mobile #ride62{left:var(--l);bottom:auto;top:90px;font-size:11px;padding:4px 9px 7px}
+.mobile #ride62 strong{font-size:20px}
+.mobile #ride62 b{margin:0 6px}
+@media(orientation:portrait){.mobile #ride62{top:144px}}
+@media(max-height:345px){.mobile #ride62{top:72px}}

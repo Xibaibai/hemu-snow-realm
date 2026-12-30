@@ -24,7 +24,7 @@ function buildIceCave60(){
  }
  shell.mesh(src);ice.mesh(src,'glow')
  const z=spine(960)+forkSize(960)
- marker(scene,'F 融雪 · 蓝冰暗道',960,height(960,z)+3,z,7)
+ marker(scene,'F 融雪 · 蓝冰暗道',960,height(960,z)+3,z,7).userData.course=true
 }
 let pausedWild60=null
 function exitWild60(){
@@ -41,7 +41,7 @@ function exitWild60(){
   passedBirds:q.passedBirds,chase:q.chase
  }}:null
  stopRun();p.vx=p.vz=0;pitch=.63;zoom=18
- toast(isTouch?'已下板 · 再点滑雪继续':'已下板 · B 继续滑行')
+ toast(isTouch?'已下板 · 地图内选野雪赛继续':'已下板 · Z 继续野雪赛 · B 自由滑雪')
  return true
 }
 function resumeWild60(){

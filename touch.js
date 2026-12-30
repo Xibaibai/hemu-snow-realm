@@ -53,7 +53,7 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
   const k=held.get(e.pointerId)
   if(!k)return
   held.delete(e.pointerId)
-  if(e.type==='pointercancel'&&k==='l')cancelCharge()
+  if(e.type==='pointercancel'&&(k==='l'||k===' '))cancelCharge()
   keys.delete(k)
   for(const b of pad.querySelectorAll('.held'))if(b.dataset.key.toLowerCase()===k){
    b.classList.remove('held')
@@ -78,10 +78,12 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
  }
  const abilities=[['r','冰'],['f','火'],['t','雷'],['u','风'],['i','陨星'],['o','重力']]
  const walking=new Set(['walk','bus','ledge','air','hang'])
+ const boarding=new Set(['board','boardAir'])
  function update(next){
   if(mode===next)return
-  if(!walking.has(next)||!walking.has(mode))reset(next==='board'&&walking.has(mode)||mode==='board'&&walking.has(next))
-  else skills.hidden=true
+  // Keep captured fingers and camera gestures through takeoff and landing.
+  if(walking.has(mode)&&walking.has(next)||boarding.has(mode)&&boarding.has(next))skills.hidden=true
+  else reset(boarding.has(next)&&walking.has(mode)||boarding.has(mode)&&walking.has(next))
   mode=pad.dataset.mode=next
   if(lastMove)move(lastMove)
   actions.replaceChildren();skills.replaceChildren()
@@ -96,6 +98,7 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
   if(next==='pause')primary=[['y','重试'],['escape','继续']]
   if(ski)primary=next==='wild'?[['r','冰台'],['u','风翼'],['f','融雪'],['j','挥刃'],['k','抓板'],[' ','跳跃'],['b','下板']]:[['b','下板'],['k','抓板'],[' ','跳跃']]
   if(next==='board')primary=[['r','冰台'],['u','顺风'],['f','急停'],['e','互动'],[' ','跳跃']]
+  if(next==='boardAir')primary=[['i','前空翻'],['o','后空翻'],['j','360°'],['l','720°'],['k','抓板']]
   if(next==='ride')primary=[['e','乘车']]
   if(next==='lift')primary=[]
   if(next==='bus')primary=[['1','1 路'],['2','2 路'],['3','3 路'],['e','上车']]

@@ -60,6 +60,27 @@ const {pathToFileURL}=require('node:url')
   await key('e');s=await frames(53)
   expect(s,s.ground==='roof'&&s.y>4&&s.on)
   await shot('roof61')
+  const roofY=s.y
+  await key('b');s=await frames(1)
+  expect(s,s.board&&Math.abs(s.pose[1]-roofY)<.5)
+  await key('b');s=await frames(2)
+  expect(s,!s.board&&s.on&&Math.abs(s.y-roofY)<.2)
+  const roofPosition=await page.evaluate(()=>[probe.p.x,probe.p.z,probe.p.face])
+  await key('b')
+  await frames(28,['w'])
+  await shot('roofRide62')
+  const drop=await page.evaluate(()=>{
+   const {keys,step,villageBoard61}=probe
+   keys.add('w');let high=0
+   for(let i=0;i<200;i++){step(1/60);high=Math.max(high,villageBoard61().air)}
+   keys.clear()
+   return [high,villageBoard61().y]
+  })
+  assert(drop[0]>2&&drop[1]<1,'ride off roof to street '+drop)
+  await key('b')
+  await page.evaluate(([x,z,face,y])=>{
+   probe.relocate(x,z);probe.p.face=face;probe.controller61.place(y);probe.orbit(0,12,.49)
+  },[...roofPosition,roofY])
   s=await frames(48,['w','shift'])
   expect(s,s.ground==='roof')
   await key('Space')

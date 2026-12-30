@@ -66,6 +66,7 @@ function recoilStep(a,dt){
  if(hypot(v.x,v.z)<.08)a.recoil=null
 }
 function cancelCharge(){
+ if(p.carve)p.carve.charge=0
  if(p.action?.charging){p.action=null;cool=0;$('charge55').hidden=true}
  keys.delete('l')
  if(battle?.queue==='l')battle.queue=''

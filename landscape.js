@@ -8,7 +8,7 @@ function spread42(map,o,x,z,r){
  }
 }
 function inWorld(x,z){
- if(x>=200)return x<=2750&&abs(z-spine(x))<forkSize(x)+13&&!trench(x,z)
+ if(x>=200)return x<=2750&&abs(z)<118&&!trench(x,z)
  return x> -1920&&x<200&&z> -1496&&z<174&&(x<66||abs(z)<77)}
 function blocked42(x,z,pad){
  const a=grid42.get(cell42(x,z))

@@ -10,6 +10,7 @@ function buildWild(){
  let tree=src.mesh(null),pts=[]
  for(let j=0;j<58;j++){
  let x=72+random()*106,z=6+(j%2?1:-1)*(16.8+random()*2.6)
+ walls.push({x,z,w:.38,d:.38,angle:0,kind:'tree',top:height(x,z)+6})
  pts.push([x,z,.64+random()*.97])
  }
  for(let [x,z,r] of [[151,6,1.5],[144,-5,.65],[135,13,1.3],[126,1,.79],[119,18,.6],[111,7,1.56],[103,-4,.8],[94,13,.68],[85,3,1.05],[80,18,1.2]]){

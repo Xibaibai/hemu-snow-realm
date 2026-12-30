@@ -18,6 +18,39 @@ const path=require('path'),assert=require('node:assert/strict')
   const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
   const attack='#touchPad [data-key="j"]'
   const jump='#actions [data-key=" "]',roll='#actions [data-key="Control"]'
+  async function boardJump(){
+   const button=key=>page.locator('#actions [data-key="'+key+'"]')
+   const point=async(locator,id)=>{
+    const rect=await locator.boundingBox({timeout:3000})
+    return {id,x:rect.x+rect.width/2,y:rect.y+rect.height/2}
+   }
+   const score=await page.evaluate(()=>probe.villageBoard61().style)
+   await touch('touchStart',await point(button(' '),7))
+   await page.evaluate(()=>{for(let i=0;i<20;i++)probe.step(.04)})
+   await touch('touchEnd')
+   await render()
+   assert(await page.evaluate(()=>probe.villageBoard61().air>0&&!probe.keys.has(' ')),'release launches board')
+   const reachable=await page.locator('#actions button').evaluateAll(buttons=>
+    buttons.filter(b=>{
+     const r=b.getBoundingClientRect()
+     return r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b
+    }).map(b=>b.dataset.key).sort())
+   assert.deepEqual(reachable,['i','j','k','l','o'],'all tricks reachable in flight')
+   const steer=await point(page.locator('#stick'),8)
+   steer.y-=35
+   await touch('touchStart',steer,await point(button('k'),9))
+   await render()
+   assert.match(await page.evaluate(()=>probe.villageBoard61().trick?.label),/抓板/)
+   await page.evaluate(()=>{for(let i=0;i<65;i++)probe.step(.04)})
+   await render()
+   assert(await page.evaluate(previous=>{
+    const q=probe.villageBoard61()
+    return q.air===0&&q.style>previous&&probe.keys.has('w')
+   },score),'landing scores grab and preserves steering')
+   assert(await button(' ').isVisible(),'jump restored on landing')
+   await touch('touchEnd')
+   assert.deepEqual(await page.evaluate(()=>[...probe.keys]),[],'no stuck keys after landing')
+  }
   async function controls(){
    for(const selector of ['#stick',attack,'#mapbtn',jump,roll]){
     const rect=await page.locator(selector).boundingBox({timeout:3000})
@@ -99,6 +132,7 @@ const path=require('path'),assert=require('node:assert/strict')
   assert(await page.evaluate(()=>probe.keys.has('d')&&!probe.keys.has('w')),'same touch turns the board')
   await touch('touchEnd')
   assert.deepEqual(await page.evaluate(()=>[...probe.keys]),[])
+  await boardJump()
   await page.locator('#boardBtn').tap()
   await render()
   assert(!await page.evaluate(()=>probe.board.visible),'unmount after two-finger turn')
@@ -112,6 +146,7 @@ const path=require('path'),assert=require('node:assert/strict')
   await page.locator('#boardBtn').tap()
   await render()
   assert(await page.evaluate(()=>probe.board.visible&&!!probe.p.carve))
+  await boardJump()
   await page.locator('#actions [data-key="u"]').tap()
   await render()
   assert(await page.evaluate(()=>probe.p.carve.speed>0))

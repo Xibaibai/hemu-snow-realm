@@ -30,12 +30,14 @@ function buildRange(){
  for(let j=0;j<(i>16?0:i>8?9:62);j++){
  let x=start+random()*100,w=forkSize(x),z=spine(x)+(j%2?-1:1)*(j%4<2&&w>20?random()*6:w+14+random()*33)
  if(x>580&&x<910&&abs(z-caveLine60(x))<12)z=spine(x)-14
+ walls.push({x,z,w:.37,d:.37,angle:0,kind:'tree',top:height(x,z)+6})
  dummy.position.set(x,height(x,z)-.3,z);dummy.rotation.y=random()*6;dummy.scale.setScalar(.55+random()*1.15);dummy.updateMatrix();trees.setMatrixAt(j,dummy.matrix)}
  trees.count=i>16?0:i>8?9:62;trees.castShadow=true;root.add(trees)
  let rail=new Form
  for(let j=0;j<14;j++){
  let x=start+j*7,z=spine(x)+(j%2?1:-1)*(forkSize(x)+17+5*cos(j*17)),y=height(x,z)
  let h=i<6?4+j%5:i<12?2+j%3:1.5
+ walls.push({x,z,w:1.52,d:1.52,angle:0,kind:'rock',top:y+h*.91})
  rail.rock(x,y+h*.29,z,3,h,3,i<6?0x478bb3:i<12?0x765759:0x384e61,j)
  rail.rock(x,y+h*.79,z,3,h*.35,2.8,snow,j)
  }
@@ -49,9 +51,9 @@ function buildRange(){
  }
  for(let i=0;i<3;i++){
  let x=2710-i*850
- marker(scene,'A '+branches[i][1]+'   ◆   '+branches[i][0]+' D',x,height(x,6)+4,6,10)
+ marker(scene,'A '+branches[i][1]+'   ◆   '+branches[i][0]+' D',x,height(x,6)+4,6,10).userData.course=true
  }
- marker(scene,'断崖  ·  R 架冰台',494,height(494,spine(494)+27)+4,spine(494)+27,7)
+ marker(scene,'断崖  ·  R 架冰台',494,height(494,spine(494)+27)+4,spine(494)+27,7).userData.course=true
  marker(scene,'1 索 · 云霄峰　↓ 958 m',2743,height(2743,6)+4,6,9);marker(scene,'2 / 3 索 · 山脊上站',1893,height(1893,6)+4,6,8)
  marker(scene,'我的木屋',OX-7,5.1,OZ+8,3.1)
  marker(scene,'霜角领地',0,4,-58,4)

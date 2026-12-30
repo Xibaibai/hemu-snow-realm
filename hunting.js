@@ -46,7 +46,7 @@ function initAdventure60(){
 }
 function openGear60(){
  if(ride||lift||contest||battle||!$('chart').hidden)return
- leaveBoard60();toggleGear()
+ if(!villageRide60||dismount62())toggleGear()
 }
 function travel60(i){
  if(ride||lift||contest||battle||practice)return
@@ -87,6 +87,15 @@ function huntsUI60(){
  practiceBtn.id='practice61'
  practiceBtn.onclick=()=>{toggle();startPractice61()}
  row.insertBefore(practiceBtn,row.lastElementChild)
+ for(const [id,label,run] of [
+  ['summit62','云霄峰 · 自由滑雪',summitRide62],
+  ['home62','导航回家',guideHome62],
+  ...(p.x>66&&(p.x>=200||abs(p.z-6)<20)?[['course62','野雪赛',enterCourse62]]:[])
+ ]){
+  const button=document.createElement('button')
+  button.id=id;button.textContent=label;button.onclick=()=>{toggle();run()}
+  row.insertBefore(button,row.lastElementChild)
+ }
  $('plan').before(row)
 }
 function huntOffer60(offer){

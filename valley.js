@@ -1,11 +1,15 @@
 const $=id=>document.getElementById(id),limit=(v,l,h)=>Math.min(h,Math.max(l,v)),D=(x,z)=>hypot(x-p.x,z-p.z)
 const OX=-1320,OZ=-115,INX=-951,INZ=-759
 const practiceStart61=[OX-10,OZ+18.94]
-function startPractice61(){
- if(ride||lift||contest||battle||practice)return
+function startPracticeReset62(){
  leaveBoard60();cancelCharge();clearElements();clearWaves()
  keys.clear();nav=tripGoal=routeCache=shopTarget=null;homeward=look=false
- p.action=null;cool=0;angle=0;pitch=.49;zoom=12;p.face=PI
+ p.action=null;cool=0
+}
+function startPractice61(){
+ if(ride||lift||contest||battle||practice)return
+ startPracticeReset62()
+ angle=0;pitch=.49;zoom=12;p.face=PI
  relocate(...practiceStart61)
  controller61.place()
  toast(isTouch?'翻过围栏，沿木箱爬上屋顶':'E 翻过围栏，沿木箱爬上屋顶')
@@ -180,7 +184,10 @@ function interact(){
   }
  }
  action=fn
- if(villageRide60)text=boardHint60()+(fn?' · '+text:'')
+ if(villageRide60){
+  if(villageRide60.air||villageRide60.roof)action=fn=null
+  text=boardHint60()+(fn?' · '+text:'')
+ }
  $('hint').hidden=!text;$('hint').textContent=isTouch?text.replace(/^E /,'').replace(/ · E /g,' · ').replace('R 凝结冰桥','冰技能凝结冰桥').replace('T 导电 · F 融冰','雷导电 · 火融冰'):text
 }
 function rent(){if(!progress.rent){if(progress.money<5)return toast('雪币不足 · 到访新店可获得雪币');progress.money-=5;progress.rent=true;save();toast('单板已租好，去滑雪场站旁的缆站')};nav=sites[7]}
@@ -205,10 +212,20 @@ function trailKeys(k){
   return true
  }
  if(k==='b'){toggleBoard60();return true}
+ if(k==='z'){enterCourse62();return true}
  if(k==='g'){openGear60();return true}
  if(contest&&skiKey60(k))return true
  if(villageRide60){
-  if(k==='e')leaveBoard60()
+  if(tricks62[k]){
+   if(!villageRide60.air)toast('起跳后再做特技')
+   else if(startTrick(villageRide60,tricks62[k]))chime('u')
+   return true
+  }
+  if(k==='h'){guideHome62();return true}
+  if(k==='e'){
+   const high=villageRide60.roof
+   if(!dismount62()||high)return true
+  }
   else if(['r','u','f'].includes(k)){boardSkill60(k);return true}
   else if(!['w','a','s','d',' ','c','n'].includes(k))return true
  }

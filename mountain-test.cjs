@@ -20,7 +20,7 @@ const path=require('path'),assert=require('node:assert/strict')
    const advance=n=>{for(let i=0;i<n;i++)step(.05)}
    const check=(pass,message)=>{if(!pass)throw new Error(message+' at '+p.x.toFixed(1))}
    const mount=(x,z)=>{
-    relocate(x,z);tap('b')
+    relocate(x,z);tap('z')
     const q=game().contest
     check(q?.wild&&board.visible,'mount')
     return q
