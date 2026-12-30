@@ -8,26 +8,28 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
  document.body.append(pad)
  const stick=el('stick'),actions=el('actions'),skills=el('skills')
  const held=new Map(),views=new Map(),directions=new Set()
- let owner=null,mode='',stickCenter
+ let owner=null,mode='',stickCenter,lastMove
  function stopStick(){
   for(const k of directions)keys.delete(k)
   directions.clear()
-  owner=null
+  owner=lastMove=null
   stick.firstChild.style.transform=''
   stick.classList.remove('running')
  }
  function move(e){
   if(owner!==e.pointerId)return
+  lastMove=e
   const [cx,cy,r]=stickCenter,x=(e.clientX-cx)/r,y=(e.clientY-cy)/r,d=Math.hypot(x,y)
   const scale=r*.69/Math.max(1,d)
   stick.firstChild.style.transform='translate('+x*scale+'px,'+y*scale+'px)'
-  stick.classList.toggle('running',d>.79)
+  const hanging=mode==='hang'
+  stick.classList.toggle('running',!hanging&&d>.79)
   for(const k of directions)keys.delete(k)
   directions.clear()
   if(d<.14)return
   if(Math.abs(x)>.38*d)directions.add(x>0?'d':'a')
-  if(Math.abs(y)>.38*d)directions.add(y>0?'s':'w')
-  if(d>.79)directions.add('shift')
+  if(!hanging&&Math.abs(y)>.38*d)directions.add(y>0?'s':'w')
+  if(!hanging&&d>.79)directions.add('shift')
   for(const k of directions)keys.add(k)
  }
  stick.onpointerdown=e=>{
@@ -37,41 +39,58 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
   owner=e.pointerId;stick.setPointerCapture(owner);move(e)
  }
  stick.onpointermove=move
- stick.onlostpointercapture=()=>stopStick()
- function reset(){
+ stick.onlostpointercapture=e=>{if(owner===e.pointerId)stopStick()}
+ function reset(keepStick=false){
   cancelCharge()
-  stopStick()
+  if(keepStick!==true)stopStick()
   for(const k of held.values())keys.delete(k)
   held.clear();views.clear();skills.hidden=true
   pad.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))
  }
+ // Capture on the permanent pad. Replacing the buttons at takeoff must not
+ // release jump early or leave it stuck when the finger lifts in mid-air.
+ function releaseAction(e){
+  const k=held.get(e.pointerId)
+  if(!k)return
+  held.delete(e.pointerId)
+  if(e.type==='pointercancel'&&k==='l')cancelCharge()
+  keys.delete(k)
+  for(const b of pad.querySelectorAll('.held'))if(b.dataset.key.toLowerCase()===k){
+   b.classList.remove('held')
+   if(b.parentNode===skills)skills.hidden=true
+  }
+ }
+ for(const event of ['pointerup','pointercancel','lostpointercapture'])pad.addEventListener(event,releaseAction)
  function button(parent,key,label){
   const b=document.createElement('button')
   b.textContent=label;b.dataset.key=key;parent.append(b)
+  const k=key.toLowerCase()
+  if([...held.values()].includes(k))b.classList.add('held')
   b.onpointerdown=e=>{
    e.preventDefault()
    if(key==='menu'){skills.hidden=!skills.hidden;return}
-   b.setPointerCapture(e.pointerId)
-   held.set(e.pointerId,key);b.classList.add('held')
+   if([...held.values()].includes(k))return
+   pad.setPointerCapture(e.pointerId)
+   held.set(e.pointerId,k);b.classList.add('held')
    if('jlrftuio'.includes(key))aim()
    press(key)
   }
-  b.onpointercancel=()=>{if(key==='l')cancelCharge()}
-  b.onlostpointercapture=e=>{
-   held.delete(e.pointerId);keys.delete(key);b.classList.remove('held')
-   if(parent===skills)skills.hidden=true
-  }
  }
  const abilities=[['r','冰'],['f','火'],['t','雷'],['u','风'],['i','陨星'],['o','重力']]
+ const walking=new Set(['walk','bus','ledge','air','hang'])
  function update(next){
   if(mode===next)return
-  if(!['walk','bus'].includes(next)||!['walk','bus'].includes(mode))reset()
+  if(!walking.has(next)||!walking.has(mode))reset(next==='board'&&walking.has(mode)||mode==='board'&&walking.has(next))
   else skills.hidden=true
-  mode=next;actions.replaceChildren();skills.replaceChildren()
+  mode=pad.dataset.mode=next
+  if(lastMove)move(lastMove)
+  actions.replaceChildren();skills.replaceChildren()
   const fight=next==='fight',ski=next==='ski'||next==='wild'
   stick.hidden=['ride','lift','pause','end'].includes(next)
-  let primary=[['menu','技能'],['e','互动'],['l','重击'],['j','剑击']]
+  let primary=[['menu','技能'],['e',next==='ledge'?'攀爬':'互动'],['l','重击'],['j','剑击'],['Control','翻滚'],[' ','跳跃']]
   let extra=[...abilities,['p','足迹'],['q','换线']]
+  if(next==='air')primary=[['e','抓取'],[' ','高跳']]
+  if(next==='hang')primary=[['x','松手'],['e','攀上'],[' ','蹬离']]
   if(fight){primary=[['menu','技能'],[' ','翻滚'],['l','重击'],['j','剑击'],['escape','暂停']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
   if(next==='end')primary=[['y','再战'],['e','离开']]
   if(next==='pause')primary=[['y','重试'],['escape','继续']]

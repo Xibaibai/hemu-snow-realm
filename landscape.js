@@ -174,7 +174,7 @@ function buildCourtyards(){
     if(!clear)continue
     let y=height(x,z),Y=height(X,Z)
     scatterWinter('fence'+(1+Math.floor(random()*3)),mx,(y+Y)/2,mz,angle+PI/2,L/3.12,1,1)
-    barriers.push({x:mx,z:mz,w:.075,d:L/2+.04,angle})
+    barriers.push({x:mx,z:mz,w:.075,d:L/2+.04,angle,kind:'fence',top:(y+Y)/2+1.16})
    }
   }
  }
@@ -249,7 +249,8 @@ function tickAtlas(dt){
  // Occlusion can only affect nearby buildings. Reuse the collision grid.
  for(let m of nearbyBuildings42(p.x,p.z,zoom+20)){
  let x=m.x-p.x,z=m.z-p.z,d=x*a+z*b
- if(d>0&&d<min(zoom,(m.kind>=4?12.6:6.9)*m.h/Math.tan(pitch)+m.d)&&abs(x*b-z*a)<(abs(cos(angle-m.angle))*m.w+abs(sin(angle-m.angle))*m.d+.67)){
+ const onRoof=abs(m.c*x-m.s*z)<m.w+1.1&&abs(m.s*x+m.c*z)<m.d+1.1&&cat.root.position.y>m.matrix.elements[13]+1.85
+ if(!onRoof&&d>0&&d<min(zoom,(m.kind>=4?12.6:6.9)*m.h/Math.tan(pitch)+m.d)&&abs(x*b-z*a)<(abs(cos(angle-m.angle))*m.w+abs(sin(angle-m.angle))*m.d+.67)){
  next.add(m)
  if(!hidden42.has(m)){m.mesh.setMatrixAt(m.index,new T.Matrix4().makeScale(0,0,0));m.mesh.instanceMatrix.needsUpdate=true}
  }}

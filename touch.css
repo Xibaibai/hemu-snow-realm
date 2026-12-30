@@ -23,6 +23,11 @@
 .mobile #tip34{font-size:12px;top:calc(max(6px,env(safe-area-inset-top)) + 48px);left:10%;max-width:80%;white-space:normal;text-shadow:0 1px 4px #112}
 .mobile.dueling #actions [data-key=escape]:nth-child(5){position:fixed;right:var(--r);top:max(6px,env(safe-area-inset-top));width:42px;height:42px;font-size:12px}
 #touchPad [data-key=j]{background:#175163ed}
+#touchPad [data-key=" "]{background:#10575bf0;border-color:#91e6dc}
+#touchPad [data-key=Control],#touchPad [data-key=x]{background:#304564ed}
+#touchPad:is([data-mode=ledge],[data-mode=hang]) [data-key=e]{background:#96612a;border-color:#ffe29a}
+#touchPad[data-mode=hang] #stick i{height:36%;width:49%;display:grid;place-items:center;color:#173851}
+#touchPad[data-mode=hang] #stick i::after{content:"↔";font-size:23px;font-weight:bold}
 #touchPad button.held{background:#ffd790;color:#132e43}
 #skills{right:calc(var(--r) + 2 * var(--key) + 18px);grid-template-columns:repeat(3,var(--key));background:#102a40c9;padding:7px;border-radius:18px}
 .mobile #belt{font-size:10px;max-width:45vw;white-space:normal;bottom:var(--b);padding:4px}
@@ -34,8 +39,8 @@
 .mobile #chart #buses42{flex-wrap:wrap}
 @media(orientation:portrait){
  .mobile #top{max-width:51%}
- .mobile #hint{bottom:calc(var(--b) + 135px);max-width:90vw}
- .mobile #skills{right:var(--r);bottom:calc(var(--b) + 2 * var(--key) + 16px)}
+ .mobile #hint{bottom:calc(var(--b) + 3 * clamp(46px,12vmin,62px) + 23px);max-width:90vw}
+ .mobile #skills{right:var(--r);bottom:calc(var(--b) + 3 * var(--key) + 22px)}
  .mobile #plan{grid-template-columns:1fr;grid-template-rows:40% 60%;height:max(560px,74dvh)}
  .mobile #belt{bottom:calc(var(--b) + 140px);max-width:90vw}
  .mobile #notice{top:22%}
@@ -49,3 +54,7 @@
 .mobile #top button{touch-action:manipulation}
 .mobile #guide{pointer-events:none}
 .mobile #chart input{user-select:text;-webkit-user-select:text}
+.mobile:has(#skills:not([hidden])) :is(#hint,#field60){visibility:hidden}
+@media(orientation:portrait){
+ .mobile #field60:not([hidden]){bottom:calc(var(--b) + 3 * clamp(46px,12vmin,62px) + 84px)}
+}

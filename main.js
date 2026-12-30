@@ -1,3 +1,7 @@
+import {createController} from './character-controller.js'
+import {createCollisionWorld} from './collision-world.js'
+import {createFollowCamera} from './follow-camera.js'
+import {createMovementEffects} from './movement-effects.js'
 import {startMotion,rideMotion} from './board-motion.js'
 import {createNature} from './nature.js'
 import {createNaturalIce} from './natural-ice.js'
@@ -105,7 +109,7 @@ function cargo(x,z,n){
  cyl(p,j%2?wood:snow,X,y+1.115,Z,.413,.033)}
  }
  bake(p);stain(p,0x1a1723,4,.86).position.set(.85,.17,0)
- walls.push({x:x+.94,z,w:1.63,d:.72,angle:0})
+ walls.push({x:x+.94,z,w:1.63,d:.72,angle:0,cargo:n})
 }
 function lantern(x,z){
  let p=group(scene,x,0,z)
@@ -116,7 +120,31 @@ function lantern(x,z){
  mesh(p,new T.ConeGeometry(.52,.42,4),snow,0,3.65,0).rotation.y=.78
  bake(p);glow(p,0,3,0,2.6,0xff9b2a,.74)
  lamps.push(V(x,2.84,z))
- walls.push({x,z,w:.38,d:.38,angle:0})
+ walls.push({x,z,w:.38,d:.38,angle:0,kind:"wall",top:3.88})
+}
+// The south yard uses regular collision shapes so this route can be entered
+// from either side, without a separate tutorial scene or a change of save.
+function buildPractice61(){
+ const x=OX-10,root=group(scene,x,0,OZ),lumber=0x965431,brace=0x553529
+ const fence=17.8
+ for(let d of [-1,1])box(root,brace,d*1.53,.51,fence,.15,1.02,.18)
+ for(let y of [.42,.88])box(root,lumber,0,y,fence,3.14,.16,.14)
+ box(root,snow,0,1.005,fence,3.2,.09,.18)
+ walls.push({x,z:OZ+fence,w:1.6,d:.09,angle:0,kind:'fence',top:1.05})
+ for(const [z,n] of [[15.25,1],[13.16,2]]){
+  for(let i=0;i<n;i++){
+   const y=.56+i*1.1
+   box(root,lumber,0,y,z,1.59,1.04,1.38)
+   for(let s of [-1,1]){
+    box(root,brace,0,y+s*.45,z,1.65,.13,1.46)
+    box(root,brace,s*.74,y,z,.12,1.03,1.45)
+    beam(root,0xdfab65,V(0,y+.15,z+.71),V(s*.32,y-.12,z+.71),.095)
+   }
+  }
+  box(root,snow,0,n*1.1,z,1.66,.08,1.46)
+  walls.push({x,z:OZ+z,w:.83,d:.73,angle:0,kind:'crate',top:n*1.1+.04})
+ }
+ bake(root)
 }
 function paving(image){
  let c=document.createElement('canvas');c.width=c.height=2048;let g=c.getContext('2d')
@@ -146,14 +174,15 @@ function paving(image){
  geo.computeVertexNormals()
  let m=mesh(scene,geo,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.21}),OX,0,OZ);m.castShadow=false;winterPaving(m.material);snowRender.surface(m.material,'plaza')
 }
-const p={x:0,z:2,vx:0,vz:0,face:2.92,air:0,flash:0},state={p,height:b=>floorAt(b.x,b.z),surface:a=>(onSheet(a)||frozen42(a.x,a.z))?'ice':waterDepth(a.x,a.z)>.06?'water':''}
+let world61,controller61,follow61,feedback61,ledgeHint61=false
+const p={x:0,z:2,vx:0,vz:0,face:2.92,air:0,flash:0},state={p,height:b=>b.motion?.y??floorAt(b.x,b.z),ground:b=>b.motion?.shadowY??floorAt(b.x,b.z),surface:a=>(onSheet(a)||frozen42(a.x,a.z))?'ice':waterDepth(a.x,a.z)>.06?'water':''}
 let cat,now=0,angle=0,zoom=26,pitch=.70,drag=null,focus=V(0,2.8,2),cool=0,mode='r',modeTime=-9,aim=V(0,0,-1),animals=[],pool=[],keys=new Set
 const ray=new T.Raycaster,flat=new T.Plane(V(0,1,0),0),pointer=new T.Vector2(0,.7)
 function wolves(){
  for(let [i,b]of animals.entries()){b.x=[-2.6,0,2.6][i];b.z=-3;b.hp=4;b.dead=0;b.stun=0;b.flash=0;b.face=0}
 }
 function cast(k){
- if(battle||ride||lift||contest||villageRide60||cool>0||p.fallen||p.action?.charging||p.action?.heavy)return
+ if(battle||ride||lift||contest||villageRide60||controller61?.busy()||p.motion&&!p.motion.grounded||cool>0||p.fallen||p.action?.charging||p.action?.heavy)return
  const melee=k==='j'||k==='l'
  if(melee){
   freeCombo=now-lastFreeSwing<.88?(freeCombo+1)%3:0;lastFreeSwing=now
@@ -229,8 +258,8 @@ onkeydown=e=>{
  if(e.key==='F2'){e.preventDefault();if(!e.repeat)setQuality((quality39+1)%3,true);return}
  if($('settingsPanel').open)return
  if(e.target.tagName==='INPUT'){if(e.key==='Escape')toggle();return}
- enableSound();if(e.repeat||e.ctrlKey||e.altKey)return
- let k=e.key.toLowerCase();if(k==='y'&&battle&&$('chart').hidden){beginDuel();return}if(battle){e.preventDefault();if(k==="j"||k==="l")keys.add(k);combatKey(k);return}if(k===' '&&(contest||villageRide60))e.preventDefault();if(trailKeys(k))return;keys.add(k)
+ enableSound();if(e.repeat||e.ctrlKey&&e.key!=='Control'||e.altKey||e.metaKey)return
+ let k=e.key.toLowerCase();if(k==='y'&&battle&&$('chart').hidden){beginDuel();return}if(battle){e.preventDefault();if(k==="j"||k==="l")keys.add(k);combatKey(k);return}if(k===' '||k==='control')e.preventDefault();if(trailKeys(k))return;keys.add(k)
  if('rftjuiol'.includes(k))cast(k)
 }
 onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>{cancelCharge();drag=null;keys.clear()}
@@ -315,20 +344,35 @@ function step(dt){
  const walking=!battle&&!contest&&!ride&&!lift&&!villageRide60
  const ground=nature.sample(p.x,p.z)
  if(onSheet(p)||frozen42(p.x,p.z)){ground.ice=.03;ground.depth=0}
- const footing=traction(p,cat,dt,ground,walking,floorAt,x*c+z*s,z*c-x*s)
+ const onFoot=walking&&!showcase
+ if(!onFoot&&p.motion)controller61.reset()
+ if(onFoot&&!p.motion)controller61.place()
+ const footing=traction(p,cat,dt,ground,onFoot&&p.motion.grounded,controller61.footHeight,x*c+z*s,z*c-x*s)
  if(footing.started){toast('脚下一滑！冰面上慢行，缓慢转向');nature.track(p.x,p.z,.43,1)}
  if(footing.fallen){x=z=0;l=0}
- if(walking)l*=powderSpeed()*(progress.warm>now?.5+.5*footing.speed:footing.speed)
  if(lift||ride||contest||villageRide60||battle&&(battle.end||p.down||p.roll)){x=z=0;l=0}let m=p.action
  let contact=false
  if(m){l*=m.charging?.18:.32;contact=tickAction(m,dt)}
  if(m?.advance){
  let t=min(1,m.age/m.hit),dist=m.advance*t*t*(3-2*t),delta=dist-(m.moved||0)
- let ax=p.x+sin(p.face)*delta,az=p.z+cos(p.face)*delta;if(ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
+ let ax=p.x+sin(p.face)*delta,az=p.z+cos(p.face)*delta;if(onFoot?world61.canStand(ax,az,p.motion.y):ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
  }
  if(contact){swordStrike();if(!battle)hitWild60('j',m)}
- let grip=walking?footing.grip:(onSheet(p)||frozen42(p.x,p.z))&&!p.air&&!p.roll&&!p.down?(x||z?5.6:2.25):19
- let follow=1-Math.exp(-grip*dt);if(!ride&&!lift&&!contest&&!villageRide60)surfaceMotion(dt)
+ const {windX,windZ}=nature.air
+ state.windX=windX;state.windZ=windZ
+ if(onFoot){
+  const wet=waterDepth(p.x,p.z)
+  const waterFlow=wet>0?(riverX(p.z+.5)-riverX(p.z-.5))*.42:0
+  surfaceMotion(dt)
+  const norm=max(1,hypot(x,z))
+  controller61.step(dt,{dx:(x*c+z*s)/norm,dz:(z*c-x*s)/norm,side:x,running:keys.has('shift'),
+   held:keys.has(' '),actionScale:m ? (m.charging ? .18 : .32) : 1,
+   speed:powderSpeed()*(progress.warm>now?.5+.5*footing.speed:footing.speed),grip:footing.grip,
+   icy:ground.ice>.01,wood:nearBridge(p.x,p.z),depth:ground.depth,water:wet,
+   flowX:waterFlow,flowZ:.42+nature.rise*3,windX,windZ})
+ }else{
+ let grip=(onSheet(p)||frozen42(p.x,p.z))&&!p.air&&!p.roll&&!p.down?(x||z?5.6:2.25):19
+ let follow=1-Math.exp(-grip*dt);
  p.vx+=((x*c+z*s)*l-p.vx)*follow;p.vz+=((z*c-x*s)*l-p.vz)*follow
  let wet=waterDepth(p.x,p.z)
  if(wet>0&&!ride&&!lift&&!contest){
@@ -341,20 +385,24 @@ function step(dt){
  if(battle){battle.slideX=p.vx;battle.slideZ=p.vz}
  if(waterWalk(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
  if(waterWalk(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
- riverWater?.tick(dt,now,p,!ride&&!lift&&!contest&&waterDepth(p.x,p.z)>.06,nature.rise)
- focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:showcase?1.77:2.8)+floorAt(p.x,p.z)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
+ }
+ riverWater?.tick(dt,now,p,!ride&&!lift&&!contest&&(!p.motion||p.motion.grounded)&&waterDepth(p.x,p.z)>.06,nature.rise)
+ focus.lerp(V(p.x-(contest?1.4:0),(contest?1.05+contest.air*.35:ride?3.7:look?1.6:showcase?1.77:2.8)+state.height(p)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
  if(battle)focus.lerp(V((p.x+battle.b.x)*.36,1.15,-64+(p.z+65)*.4+(battle.b.z+65)*.34),1-Math.exp(-6*dt))
  cam.position.copy(focus).add(V(s*cos(pitch),sin(pitch),c*cos(pitch)).multiplyScalar(zoom))
- worldSky.position.set(cam.position.x,54+height(p.x,p.z),cam.position.z);cam.position.y=max(cam.position.y,height(cam.position.x,cam.position.z)+1.9);cam.lookAt(focus);combatCamera(dt);cam.updateMatrixWorld();for(const o of signs){let v=o.getWorldPosition(V()).applyMatrix4(cam.matrixWorldInverse);o.visible=!showcase&&!battle&&-v.z>zoom*(contest?1.6:villageRide60 ? .94 : .71)&&-v.z<60}
+ const cameraTarget61=follow61({dt,p,angle,zoom,pitch,look,active:onFoot,shake:shakeLevel})
+ worldSky.position.set(cam.position.x,54+height(p.x,p.z),cam.position.z);cam.position.y=max(cam.position.y,height(cam.position.x,cam.position.z)+1.9);cam.lookAt(cameraTarget61);combatCamera(dt);cam.updateMatrixWorld();for(const o of signs){let v=o.getWorldPosition(V()).applyMatrix4(cam.matrixWorldInverse);o.visible=!showcase&&!battle&&-v.z>zoom*(contest?1.6:villageRide60 ? .94 : .71)&&-v.z<60}
  for(let o of models){
  let dx=o.x-p.x,dz=o.z-p.z,d=dx*s+dz*c
- let blocked=(d>0&&abs(dx*c-dz*s)<max(o.w,o.d)*.7&&d<(o.top-1)/Math.tan(pitch)+o.d*.68);o.fade+=((blocked?(villageRide60?.025:.105):1)-o.fade)*(1-Math.exp(-18*dt));for(let m of o.p.children){m.material.opacity=o.fade*m.userData.base;m.material.depthWrite=o.fade>.85&&!m.material.map?.isCanvasTexture?true:o.fade>.85&&m.userData.base===1}
+ let blocked=(d>0&&abs(dx*c-dz*s)<max(o.w,o.d)*.7&&d<(o.top-1)/Math.tan(pitch)+o.d*.68);if(p.motion&&p.motion.y>o.p.position.y+1.85&&abs(dx*cos(o.angle)-dz*sin(o.angle))<o.w*.5+1&&abs(dx*sin(o.angle)+dz*cos(o.angle))<o.d*.5+1)blocked=false
+ o.fade+=((blocked?(villageRide60?.025:.105):1)-o.fade)*(1-Math.exp(-18*dt));for(let m of o.p.children){m.material.opacity=o.fade*m.userData.base;m.material.depthWrite=o.fade>.85&&!m.material.map?.isCanvasTexture?true:o.fade>.85&&m.userData.base===1}
  }
  lamps.sort((a,b)=>a.distanceToSquared(focus)-b.distanceToSquared(focus))
  for(let j=0;j<2;j++){lights[j+3].position.copy(lamps[j]);lights[j+3].intensity=(12+19*climate.dark)+sin(now*5+j);lights[j+3].color.set(0xff9e3d)}
  winterTick(dt)
  naturalIce.update(dt,nature,p)
- updateWinterWeather(dt,nature,p.x,p.z,walking?hypot(p.vx,p.vz):0)
+ updateWinterWeather(dt,nature,p.x,p.z,onFoot&&p.motion.grounded?max(hypot(p.vx,p.vz),p.motion.state==='bump'?p.motion.impact:0):0)
+ feedback61({dt,p,now,sound:sound35,windX,windZ})
  villagePhysics.update(dt,nature,p)
  lifeTick(dt);tickAtlas(dt);fieldTick60(dt);tickWaves(dt);cat.update(state,now,dt);for(let f of locals)f(now,p)
  updateFx();tickElements(dt);if(battle)paintDuel(dt);mixLamps()
@@ -380,7 +428,8 @@ async function init(){
  cyl(shelf,0xc79769,u,y,.924,.181,.035).rotation.x=A
  if(j===2)mesh(shelf,ball,snow,u,y+.2,0,.24,.121,.94)
  }
- bake(shelf);walls.push({x:x+.8,z,w:1.25,d:1.14,angle:0})}
+ bake(shelf);walls.push({x:x+.8,z,w:1.25,d:1.14,angle:0,kind:"crate",top:1.09})}
+ buildPractice61()
  setupTown()
  cat=hero(scene)
  
@@ -391,6 +440,10 @@ async function init(){
  for(const m of [...buildings42,...models])nature.shelter(m.x,m.z,min(12,m.w+4))
  restoreEnvironment()
  initAdventure60()
+ world61=createCollisionWorld({walls,models,buildings:buildings42,grid:grid42,cell:cell42,floorAt,inWorld,villagePhysics,waterDepth})
+ controller61=createController({p,world:world61,floorAt})
+ follow61=createFollowCamera({cam,focus,world:world61})
+ feedback61=createMovementEffects({scene,nature,climate})
  if(isTouch)touchUpdate=initTouch({
   canvas:r.domElement,keys,cancelCharge,
   press:key=>window.dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true})),
@@ -400,7 +453,7 @@ async function init(){
  })
  function draw(dt){
   step(dt)
-  if(touchUpdate)touchUpdate(battle?(battle.end?'end':battle.pause?'pause':'fight'):contest?(contest.wild?'wild':'ski'):villageRide60?'board':ride?'ride':lift?'lift':$('hint').textContent.startsWith('乘 ')?'bus':'walk')
+  if(touchUpdate)touchUpdate(battle?(battle.end?'end':battle.pause?'pause':'fight'):contest?(contest.wild?'wild':'ski'):villageRide60?'board':ride?'ride':lift?'lift':controller61.hanging()?'hang':p.motion&&!p.motion.grounded?'air':ledgeHint61?'ledge':$('hint').textContent.startsWith('乘 ')?'bus':'walk')
   snowRender.update(p.x,p.z);renderAlpine()
  }
  draw(.016)
@@ -411,7 +464,7 @@ async function init(){
  document.querySelector('#load').remove()
  if(saveWarning)toast(saveWarning)
  window.probe={nature,naturalIce,saveEnvironment,villagePhysics,winterArt,atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
- Object.assign(window.probe,{ski,gearStats,level60,field60,hunting60,wildFoes60,beginDuel,leaveDuel,riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
+ Object.assign(window.probe,{world61,controller61,practiceStart61,villageBoard61:()=>villageRide60,ski,gearStats,level60,field60,hunting60,wildFoes60,beginDuel,leaveDuel,riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
  if(showcase){gallery58();draw(.016)}
  else if(practice){
   beginDuel();draw(.016)

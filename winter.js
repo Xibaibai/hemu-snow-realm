@@ -48,7 +48,6 @@ function winterPaving(mat){
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.87,1.),amount*.89);`)
  }}
 const homes=[],lanterns=[],wr=rng(184),C=x=>new T.Color(x)
-let prevX=0,prevZ=2,printIndex=0
 const fill=new T.PointLight(0xffddad,9,6,1.6)
 const stamps=[[...sites[3].slice(0,2),'晨光观景台',()=>climate.hour>=6&&climate.hour<10],[...sites[5].slice(0,2),'蓝调禾木桥',()=>climate.hour>=18&&climate.hour<20],[...sites[8].slice(0,2),'雪落河西',()=>climate.snow>.56]]
 function stamp(){
@@ -121,7 +120,7 @@ function winterInit(){
  spindrift.frustumCulled=false;spindrift.material.depthWrite=false;spindrift.material.fog=false
 }
 function winterTick(dt){
- fill.position.set(p.x+1.8*sin(angle+.62),height(p.x,p.z)+2.74,p.z+1.8*cos(angle+.62))
+ fill.position.set(p.x+1.8*sin(angle+.62),(p.motion?.y??height(p.x,p.z))+2.74,p.z+1.8*cos(angle+.62))
  fill.intensity=ride?0:5+climate.dark*7
  let c=climate,h=c.hour=(c.hour+dt*c.rate)%24
  let i=cycle.findIndex(k=>k[0]>h),a=cycle[i-1],b=cycle[i],f=(h-a[0])/(b[0]-a[0])
@@ -177,15 +176,4 @@ function winterTick(dt){
    if(person.speed>.1&&nature.sample(person.x,person.z).depth>.006)nature.track(person.x,person.z,.13,.64)
   }
  }
- let dx=p.x-prevX,dz=p.z-prevZ,l=hypot(dx,dz)
- if(l>(.48)){
- if(l<2&&!ride&&!contest&&!villageRide60&&riverAt(p.x,p.z)>7){
- let q=atan2(dx,dz),offset=++printIndex%2?.145:-.145
- let x=p.x+offset*cos(q),z=p.z-offset*sin(q)
- if(!lift&&!p.air&&!p.fallen&&nature.sample(x,z).depth>.004){
-  nature.track(x,z,.155,.92);nature.track(x+.1*sin(q),z+.1*cos(q),.115,.84);c.prints++
- }
- }
- prevX=p.x;prevZ=p.z}
-
 }

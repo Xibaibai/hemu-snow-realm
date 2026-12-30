@@ -32,7 +32,16 @@ function initAdventure60(){
  initFauna()
  const btn=$('boardBtn'),kit=$('gearBtn')
  if(isTouch){btn.textContent='滑雪';kit.textContent='装备'}
- btn.onclick=()=>{btn.blur();toggleBoard60()}
+ // A second finger on the board button does not produce a compatibility click.
+ let mountFinger=null
+ btn.onpointerdown=e=>{
+  mountFinger=e.pointerType==='touch'&&!e.isPrimary?e.pointerId:null
+  if(mountFinger!==null){e.preventDefault();toggleBoard60()}
+ }
+ btn.onclick=e=>{
+  if(mountFinger!==null&&mountFinger===e.pointerId)return
+  btn.blur();toggleBoard60()
+ }
  kit.onclick=()=>{kit.blur();openGear60()}
 }
 function openGear60(){
@@ -73,6 +82,11 @@ function huntsUI60(){
   btn.onclick=()=>{toggle();travel60(i)}
   row.append(btn)
  }
+ const practiceBtn=document.createElement('button')
+ practiceBtn.textContent='屋顶练习'
+ practiceBtn.id='practice61'
+ practiceBtn.onclick=()=>{toggle();startPractice61()}
+ row.insertBefore(practiceBtn,row.lastElementChild)
  $('plan').before(row)
 }
 function huntOffer60(offer){
@@ -134,7 +148,7 @@ function fieldTick60(dt){
   warning=' · 即将扑击'
   if(f.pending>now)continue
   f.pending=0;f.recover=now+1.8
-  if(field60.inv>now||villageRide60?.air>.5)continue
+  if(field60.inv>now||villageRide60?.air>.5||p.motion?.state==="roll"||p.motion?.y>floorAt(p.x,p.z)+.75)continue
   const damage=Math.round((9+f.zone*2)*gearStats().defense)
   field60.hp-=damage;field60.inv=now+.85;field60.lastHit=now
   punch(p,damage,1,atan2(p.x-f.x,p.z-f.z),true,.04)

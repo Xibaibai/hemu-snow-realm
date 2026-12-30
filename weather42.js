@@ -31,7 +31,7 @@ function weatherSpell(e){
   nature.spell(e.k,e.x,e.z,e.r)
   if(e.k==='f'||e.k==='i')naturalIce.heat(e.x,e.z,e.r,.15)
  }
- if(e.k==='u'&&!battle){flow42.gust=.54;flow42.dx=sin(p.face);flow42.dz=cos(p.face)}
+ if(simReady&&e.k==='u'&&!battle){flow42.gust=.54;flow42.dx=sin(p.face);flow42.dz=cos(p.face)}
  if(e.k==='f'){
  let melted=false
  for(let o of flow42.floes)if(abs(o.z-e.z)<6&&abs(e.x-riverX(o.z))<15){o.life=min(o.life,.68);melted=true}

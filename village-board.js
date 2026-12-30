@@ -28,10 +28,14 @@ function toggleBoard60(){
  if(!simReady||practice||ride||lift||battle||!$('chart').hidden||$('gearPanel').open)return
  if(contest){exitWild60();return}
  if(villageRide60){leaveBoard60();return}
+ if(controller61?.busy()||p.motion&&(!p.motion.grounded||p.motion.y>floorAt(p.x,p.z)+.35))return toast("回到地面再穿雪板")
  if(p.fallen||waterDepth(p.x,p.z)>.06)return toast('站稳后在岸上或冰面起滑')
- cancelCharge();p.action=null;p.vx=p.vz=0;keys.clear()
+ if(!ok(p.x,p.z,.09))return toast('雪板放不下 · 往空地走几步')
+ const rolling=hypot(p.vx,p.vz),bearing=atan2(p.vx,p.vz),pushing=keys.has('w')
+ cancelCharge();p.action=null;p.vx=p.vz=0;keys.clear();controller61.reset()
  if(resumeWild60())return
- const q=villageRide60=p.carve=startMotion(p.x,p.z,launchBearing60())
+ const q=villageRide60=p.carve=startMotion(p.x,p.z,rolling>1.2?bearing:launchBearing60())
+ q.speed=rolling;if(pushing)keys.add("w")
  Object.assign(q,{mount:board,zoom,pitch})
  angle=q.heading-PI;look=false;zoom=16;pitch=.68
  board.visible=true

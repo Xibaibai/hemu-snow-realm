@@ -133,8 +133,9 @@ def animate(name,keys):
 
 scene.frame_start=0
 scene.frame_end=42
-clips={name:animate(name,clip) for name,clip in [('cut',cut),('reverse',reverse),('breaker',breaker),('heavy',heavy),('hurt',hurt)]}
-(out/'poses.json').write_text(json.dumps(clips,separators=(',',':'))+'\n')
-if '--blend' in sys.argv:
-    bpy.ops.wm.save_as_mainfile(filepath=str(out/'cat-combat.blend'))
-print('Baked sword rig',len(pb),'bones,',len(clips),'actions')
+if __name__=='__main__':
+    clips={name:animate(name,clip) for name,clip in [('cut',cut),('reverse',reverse),('breaker',breaker),('heavy',heavy),('hurt',hurt)]}
+    (out/'poses.json').write_text(json.dumps(clips,separators=(',',':'))+'\n')
+    if '--blend' in sys.argv:
+        bpy.ops.wm.save_as_mainfile(filepath=str(out/'cat-combat.blend'))
+    print('Baked sword rig',len(pb),'bones,',len(clips),'actions')

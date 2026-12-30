@@ -23,7 +23,7 @@ export function createVillagePhysics(T,scene,models,lamps,lanterns=[]){
   for(const y of [.15,.73])board(.13,y,.104,.34,.073,.031,0x272e34)
   board(span-.16,.71,.126,.18,.078,.075,0xc08b48)
   scene.add(hinge)
-  gates.push({house,hinge,span,c,s,front,half,x:x+s*front,z:z+c*front,open:false,angle:0,speed:0})
+  gates.push({house,hinge,span,c,s,front,half,x:x+s*front,z:z+c*front,open:false,angle:0,speed:0,top:hinge.position.y+.89})
  }
  // Only swing the three suspended market signs, leaving navigation markers fixed.
  scene.traverse(o=>{
@@ -45,6 +45,12 @@ export function createVillagePhysics(T,scene,models,lamps,lanterns=[]){
  }
  function blocks(x,z,pad=0){
   return gates.some(g=>Math.abs(x-g.x)<3.5+pad&&Math.abs(z-g.z)<3.5+pad&&overlaps(g,x,z,pad,g.angle))
+ }
+ function gateAt(x,z,radius=0){
+  // The old navigation footprint has a .23 m margin. Capsule tests add
+  // their own radius to the .06 m physical half-width of the gate.
+  for(const g of gates)if(Math.abs(x-g.x)<3.5+radius&&Math.abs(z-g.z)<3.5+radius&&overlaps(g,x,z,radius-.17,g.angle))return g
+  return null
  }
  function prompt(p){
   const gate=nearest(p)
@@ -89,5 +95,5 @@ export function createVillagePhysics(T,scene,models,lamps,lanterns=[]){
    halo.position.copy(bulb.position)
   }
  }
- return {get revision(){return revision},update,interact,prompt,blocks}
+ return {get revision(){return revision},update,interact,prompt,blocks,gateAt}
 }

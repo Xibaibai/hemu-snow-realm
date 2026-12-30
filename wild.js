@@ -17,7 +17,7 @@ function buildWild(){
  if(tree)pts.push([x,z,1.06])
  else{f.rock(x,y+.38,z,r,1.2,r,0x364966,.4);f.rock(x,y+1.05,z,r,.59,r,snow,.25)}
  wildObjects.push({x,z,r,high:tree?6:1.74})
- walls.push({x,z,w:r,d:r,angle:0})
+ walls.push({x,z,w:r,d:r,angle:0,kind:tree?"tree":"rock",top:y+(tree?6:1.54)})
  }
  let inst=new T.InstancedMesh(tree.geometry,tree.material,pts.length)
  pts.forEach(([x,z,k],i)=>{let m=new T.Object3D;m.position.set(x,height(x,z),z);m.scale.setScalar(k);m.rotation.y=random()*6;m.updateMatrix();inst.setMatrixAt(i,m.matrix)})

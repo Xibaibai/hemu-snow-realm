@@ -53,6 +53,9 @@ function storeOffer(offer){
 // while still allowing a shallow crossing when it makes the route shorter.
 function routeTerrainCost(x,z,pad=.34){
  if(!inWorld(x,z)||blocked42(x,z,pad)||villagePhysics?.blocks(x,z,pad))return Infinity
+ // A shortcut can clear the house footprint but meet a low eave at head height.
+ // Only sample the floor near obstacles, as most search cells are open ground.
+ if(world61?.obstacle(x,z,.32)&&!world61.canStand(x,z,floorAt(x,z),.32))return Infinity
  if(naturalIce?.solid(x,z)&&!magicIce(x,z)&&naturalIce.thickness(x,z)<.125)return 9
  if(canCross(x,z))return 1
  let depth=waterDepth(x,z)

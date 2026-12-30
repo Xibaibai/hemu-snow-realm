@@ -1,5 +1,15 @@
 const $=id=>document.getElementById(id),limit=(v,l,h)=>Math.min(h,Math.max(l,v)),D=(x,z)=>hypot(x-p.x,z-p.z)
 const OX=-1320,OZ=-115,INX=-951,INZ=-759
+const practiceStart61=[OX-10,OZ+18.94]
+function startPractice61(){
+ if(ride||lift||contest||battle||practice)return
+ leaveBoard60();cancelCharge();clearElements();clearWaves()
+ keys.clear();nav=tripGoal=routeCache=shopTarget=null;homeward=look=false
+ p.action=null;cool=0;angle=0;pitch=.49;zoom=12;p.face=PI
+ relocate(...practiceStart61)
+ controller61.place()
+ toast(isTouch?'翻过围栏，沿木箱爬上屋顶':'E 翻过围栏，沿木箱爬上屋顶')
+}
 const centerShop=(x,z,name)=>[OX+x,OZ+z,name]
 const stops=atlas42.stops
 const crossings=atlas42.roads.filter(a=>a.name?.endsWith('桥')).map(a=>{let [[x,z],[u,v]]=a.path;return [(x+u)*.5,(z+v)*.5,a.name,atan2(u-x,v-z),hypot(x-u,z-v)]})
@@ -74,7 +84,7 @@ function forest(){
    let name=birch?'birch'+String(i+1).padStart(2,'0'):'pine'+String(i-11).padStart(2,'0')
    let scale=.73+random()*.46
    scatterWinter(name,x,height(x,z)-.09,z,random()*6,scale)
-   walls.push({x,z,w:.31,d:.31,angle:0});n++
+   walls.push({x,z,w:.31,d:.31,angle:0,kind:"tree"});n++
   }
  }
 }
@@ -91,7 +101,7 @@ function woodlandDebris(){
    if([...stops,...totems,...sites].some(([u,v])=>hypot(x-u,z-v)<r+4))continue
    if(abs(height(x+dx,z+dz)-height(x-dx,z-dz))>.18)continue
    scatterWinter(fallen?'fallen':'snag',x-dx,height(x,z)-.04,z-dz,a,scale)
-   walls.push({x,z,w:r,d:fallen?.32:.24,angle:a})
+   walls.push({x,z,w:r,d:fallen?.32:.24,angle:a,kind:fallen?"crate":"tree",top:height(x,z)+(fallen?.57:6)})
   }
  }
 }
@@ -107,7 +117,7 @@ function setupTown(){
  box(o,wood,0,.53,0,2.88,.97,.64)
  for(let j=-2;j<=2;j++){if(i===1)box(o,j%2?0xbfe7fe:0xe04822,j*.48,1.21,.47,.23,2.19,.09).rotation.z=.12
  else cyl(o,i?0xe79b2c:0xf6cc9b,j*.49,1.2,.05,.17,.37)}
- bake(o);o.add(marketRoof());walls.push({x,z,w:1.62,d:.55,angle:0})
+ bake(o);o.add(marketRoof());walls.push({x,z,w:1.62,d:.55,angle:0,kind:"crate",top:2.6})
  }
  buildTransit()
  buildSlope();buildWild()
@@ -119,7 +129,7 @@ function setupTown(){
 }
 function platform(i){return platforms[i]}
 const gates=[-40,-44,-39,-35.8,-41.7,-38]
-function relocate(x,z){leaveBoard60();p.footing=null;p.fallen=false;flow42.bank=null;flow42.wasFrozen=false;p.x=x;p.z=z;p.vx=p.vz=0;focus.set(x,height(x,z)+2.8,z)}
+function relocate(x,z){leaveBoard60();controller61?.reset();p.footing=null;p.fallen=false;flow42.gust=0;flow42.bank=null;flow42.wasFrozen=false;p.x=x;p.z=z;p.vx=p.vz=0;focus.set(x,height(x,z)+2.8,z)}
 function go(i){
  if(ride){queued=true;return}
  if(i<0)return
@@ -151,7 +161,25 @@ function interact(){
  storeOffer(offer)
  if(!fn&&riverAt(p.x,p.z)<13.6&&!nearBridge(p.x,p.z))text=frozen42(p.x,p.z)?'桥面湿滑 · T 导电 · F 融冰':'禾木河　R 凝结冰桥'
  if(!fn){let label=villagePhysics?.prompt(p);if(label)offer(label,()=>villagePhysics.interact(p))}
- }action=fn
+ }
+ ledgeHint61=false
+ if(p.motion&&!villageRide60&&!contest&&!lift&&!ride&&!battle){
+  const m=p.motion
+  const edge=controller61.edge(),high=m.y>floorAt(p.x,p.z)+.45
+  const drill=hypot(p.x-practiceStart61[0],p.z-practiceStart61[1])<9
+  if(!m.grounded||high||controller61.busy()){text='';fn=null}
+  if(controller61.hanging()){
+   text=isTouch?'左右横移 · 攀上 / 松手 / 蹬离':'A / D 横移　E 爬上　X 松手　空格 蹬离'
+   fn=()=>controller61.interact()
+  }else if(edge&&(!fn||drill||!m.grounded)){
+   ledgeHint61=true
+   text='E '+(edge.kind==='fence'?'翻越栅栏':!m.grounded||edge.y-m.y>1.3?'抓住边缘':'攀上平台')
+   fn=()=>{if(!controller61.interact())toast('上方空间不足 · 换个位置试试')}
+  }else if(!fn&&drill&&m.grounded&&!controller61.busy()){
+   text=isTouch?'朝木箱和屋檐跳起 · 点抓取':'冲刺翻栏 · 长按空格跳向屋檐 · E 抓取'
+  }
+ }
+ action=fn
  if(villageRide60)text=boardHint60()+(fn?' · '+text:'')
  $('hint').hidden=!text;$('hint').textContent=isTouch?text.replace(/^E /,'').replace(/ · E /g,' · ').replace('R 凝结冰桥','冰技能凝结冰桥').replace('T 导电 · F 融冰','雷导电 · 火融冰'):text
 }
@@ -166,10 +194,16 @@ function toggle(){
  huntsUI60()
  stampsUI()
 }
-$('mapbtn').onclick=$('close').onclick=toggle
+$('mapbtn').onclick=()=>{if(!battle)trailKeys('m')}
+$('close').onclick=toggle
 function trailKeys(k){
  if(k==='m'&&(contest||lift)){toast('抵达后可打开地图');return true}if(k==='m'||k==='escape'&&!$('chart').hidden){toggle();return true}
  if(!$('chart').hidden)return true
+ if(!ride&&!lift&&!contest&&!villageRide60&&!practice&&[' ','control','x'].includes(k)){
+  if(k===' ')keys.add(k)
+  controller61.press(k)
+  return true
+ }
  if(k==='b'){toggleBoard60();return true}
  if(k==='g'){openGear60();return true}
  if(contest&&skiKey60(k))return true
