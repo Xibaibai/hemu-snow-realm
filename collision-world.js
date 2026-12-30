@@ -106,6 +106,7 @@ export function createCollisionWorld({walls=[],models=[],buildings=[],grid,cell,
  function obstacle(x,z,r=0,ceiling=Infinity){
   let highest=-Infinity,kind,object
   for(const o of near(x,z)){
+   if(o.source.broken)continue
    const a=x-o.x,b=z-o.z,u=a*o.c-b*o.s,v=b*o.c+a*o.s
    if(!touches(o,u,v,r))continue
    const y=high(o,u,v)
@@ -122,6 +123,7 @@ export function createCollisionWorld({walls=[],models=[],buildings=[],grid,cell,
  function sample(x,z,r=0){return support(x,z,Infinity,r)}
  function overlaps(x,z,bottom,head,r){
   for(const o of near(x,z)){
+   if(o.source.broken)continue
    const a=x-o.x,b=z-o.z,u=a*o.c-b*o.s,v=b*o.c+a*o.s
    if(!touches(o,u,v,r))continue
    const y=high(o,u,v)
@@ -143,7 +145,7 @@ export function createCollisionWorld({walls=[],models=[],buildings=[],grid,cell,
  function ledge(x,z,y,dx,dz,range=1.25){
   let result=null,distance=range+EPS
   for(const o of near(x+dx*range*.5,z+dz*range*.5)){
-   if(o.kind==='wall'||o.top<=y+skin)continue
+   if(o.source.broken||o.kind==='wall'||o.top<=y+skin)continue
    const a=x-o.x,b=z-o.z,u=a*o.c-b*o.s,v=b*o.c+a*o.s
    if(abs(u)>o.w+range||abs(v)>o.d+range)continue
    const du=dx*o.c-dz*o.s,dv=dz*o.c+dx*o.s

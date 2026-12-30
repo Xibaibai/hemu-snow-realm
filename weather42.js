@@ -6,7 +6,7 @@ function magicIce(x,z){
 }
 function riverSpell(){
  let z=p.z,c=riverX(z),d=p.x-c
- if(abs(d)>13.6||nearBridge(p.x,p.z)||battle)return
+ if(abs(d)>13.6||nearBridge(p.x,p.z)||battle&&!battle.open)return false
  let s=d>=0?1:-1,start=c+9.8*s,end=c-9.8*s,root=group(scene),random=rng(442)
  let parts=[]
  for(let i=0;i<20;i++){
@@ -20,6 +20,7 @@ function riverSpell(){
  }
  flow42.floes.push({start,end,length:19.6,age:0,z,life:18,parts,root})
  toast('河面凝冰 · 18 秒内过河 · F 可融冰')
+ return true
 }
 function cloud42(x,z){
  for(let i=0;i<13;i++){

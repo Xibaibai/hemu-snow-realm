@@ -18,8 +18,8 @@ function clearance(world,start,dir,zoom){
 export function createFollowCamera({cam,focus,world}){
  const baseFov=cam.fov,target=new Vector3(),dir=new Vector3()
  let length=0,vertical=0,tilt=0,enabled=false
- return function follow({dt,p,angle,zoom,pitch,look,active,ride,shake=1}){
-  const m=ride||p.motion
+ return function follow({dt,p,angle,zoom,pitch,look,active,ride,combat,shake=1}){
+  const m=ride||combat||p.motion
   const speed=active&&!look?(ride?.speed??Math.hypot(p.vx,p.vz)):0
   const widen=ride?clamp((speed-4)/18,0,1):clamp((speed-4.9)/3.3,0,1)
   const fov=baseFov+(ride?8:4.2)*widen

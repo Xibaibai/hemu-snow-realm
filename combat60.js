@@ -1,4 +1,4 @@
-// Timed attacks share the same fixed arena as the original antler guardian.
+// Each timed attack locks its origin when the warning appears.
 const bossNames60=['银月狼王','冰河巨兽','霜角雪兽','天穹霜龙']
 const zoneTint60=[0xffd997,0x64ebff,0x9cfaff,0xdba8ff]
 const specialHints60=['狼群合围 · 离开爪印','冰潮 · 跳起或贴近首领','','霜龙吐息 · 躲到侧面']
@@ -68,6 +68,7 @@ function startSpecial60(g){
    box(edge,new T.MeshBasicMaterial({color:0xffbfce}),0,.18,10,.08,.02,20)
   }
  }
+ groundWarning63(o)
 }
 
 function resolveSpecial60(g){
@@ -78,14 +79,20 @@ function resolveSpecial60(g){
   const m=g.mark
   for(const a of [b,...animals])if(a.hp&&!a.stun){
    const t=atan2(a.x-m.x,a.z-m.z)
-   a.x=m.x+sin(t)*1.9;a.z=m.z+cos(t)*1.9
-   limitRing(a,9)
+   if(g.open){
+    const leap=limit(hypot(a.x-m.x,a.z-m.z)-1.9,0,4.5)
+    advanceFoe63(a,-sin(t)*leap,-cos(t)*leap,a===b?.65:.5)
+   }else{
+    a.x=m.x+sin(t)*1.9;a.z=m.z+cos(t)*1.9
+    limitRing(a,9)
+   }
   }
   burst(m.x,m.z,zoneTint60[0],3.65)
-  if(D(m.x,m.z)<3.65)hurt(20,b)
+  if(D(m.x,m.z)<3.65&&(!g.open||foes().some(a=>!a.stun&&D(a.x,a.z)<4)))hurt(20,b)
  }else if(g.zone===1){
   const d=D(x,z)
-  if(d>=3&&d<11&&p.air<.39)hurt(25,b,true)
+  if(g.open)impactTerrain63(x,z,10,'quake')
+  if(d>=3&&d<11&&max(p.air,villageRide60?.air||0)<.39)hurt(25,b,true)
   burst(x,z,zoneTint60[1],10)
   for(let j=-1;j<=1;j++)addIce(x+5*sin(face+j),z+5*cos(face+j),false)
  }else{
@@ -147,6 +154,7 @@ function fireTwister60(fire){
  let next=0
  const o=effect(x,z,2.4,(t,dt,root)=>{
   root.position.set(x+sin(dir)*5*t,0,z+cos(dir)*5*t)
+  if(battle.open)root.position.y=floorAt(root.position.x,root.position.z)
   for(const [i,m] of root.children.entries()){
    const q=(i*.618+t*1.82)%1,r=.7+q*2.3,a=i*2.4+t*24
    m.position.set(sin(a)*r,.22+q*5,cos(a)*r)
@@ -154,7 +162,7 @@ function fireTwister60(fire){
   }
   if(next>now)return
   next=now+.36
-  for(const target of foes())if(hypot(target.x-root.position.x,target.z-root.position.z)<3.8){
+  for(const target of foes())if(target.air<5&&hypot(target.x-root.position.x,target.z-root.position.z)<3.8){
    strikeEnemy(target,7*gearStats().spell.f,.08)
   }
  })

@@ -197,7 +197,7 @@ export function finishWinter(scene,grove,color){
   tile.items.forEach((it,j)=>{
    o.setMatrixAt(j,it.matrix)
    if(tile.name.startsWith('birch')||tile.name.startsWith('pine')){
-    o.setColorAt(j,color);grove.push({x:it.x,z:it.z,tree:o,j})
+    o.setColorAt(j,color);grove.push({x:it.x,z:it.z,tree:o,j,item:it})
     const key=Math.floor(it.x/8)+Math.floor(it.z/8)*1024
     if(!treeCells.has(key))treeCells.set(key,[])
     treeCells.get(key).push(it)
@@ -278,7 +278,7 @@ function bumpTree(world,x,z,speed){
   const trees=treeCells.get(i+j*1024)
   if(!trees)continue
   for(const t of trees){
-   if((t.x-x)**2+(t.z-z)**2>.85**2||world.time<(t.nextHit??0))continue
+   if(t.broken||(t.x-x)**2+(t.z-z)**2>.85**2||world.time<(t.nextHit??0))continue
    t.nextHit=world.time+4
    hit.set(t.x,t.z,0,Math.min(1,speed/6))
    // A depleted crown cannot shed the same load again. Only fresh snow replenishes it.

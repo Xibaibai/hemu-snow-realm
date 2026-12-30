@@ -76,10 +76,10 @@ function unleash(k){
  e.ring=stain(root,col,2*r,.5,true,seal);e.ring.position.y=.09
  e.star=glow(root,0,1,0,4,col,.64)
  e.strips=Array.from({length:k==='t'?0:11},(_,i)=>silk38(e,i%4===0?0xffeedc:col))
- if(k==='t')lightning38(e)
+ if(k==='t'){lightning38(e);fieldSpell63(e)}
  if(k==='f'){
   e.steam=waves.some(w=>hypot(x-w.x,z-w.z)<6.5)||!!battle?.ice.some(a=>hypot(x-a.x,z-a.z)<6)
-  meltWave(e)
+  meltWave(e);fieldSpell63(e)
   if(battle)for(let a of battle.ice)if(hypot(x-a.x,z-a.z)<6){a.life=0;burst(a.x,a.z,0xffde97,2)}
   e.flames=Array.from({length:44},(_,j)=>{
    let m=glow(root,0,0,0,1,e.steam&&j%3===0?0x9aefff:j%3?0xff4512:0xffc422)
@@ -168,16 +168,19 @@ function field38(e,dt){
  if(e.done)return
  for(let a of foes38()){
   let dx=x-a.x,dz=z-a.z,d=hypot(dx,dz)
+  if(battle?.open&&a.air>2&&!meteor)continue
   if(d>r*(wind?min(1,t/.405):1)+1)continue
   if(wind&&!e.hit.has(a)){
    e.hit.add(a);damage38(k,a,11,.26,2)
    let push=a===battle?.b?.9:3
-   a.x-=dx*push/(d||1);a.z-=dz*push/(d||1)
+   if(battle?.open)advanceFoe63(a,-dx*push/(d||1),-dz*push/(d||1),a===battle.b?.8:.5)
+   else{a.x-=dx*push/(d||1);a.z-=dz*push/(d||1)}
    if(battle&&a!==battle.b)a.lift=.6
   }
   if(!wind&&!meteor){
    let pull=min(1,dt*(a===battle?.b?.32:2.3)*(e.linked?3:1))
-   a.x+=dx*pull;a.z+=dz*pull
+   if(battle?.open)advanceFoe63(a,dx*pull,dz*pull,a===battle.b?.8:.5)
+   else{a.x+=dx*pull;a.z+=dz*pull}
    if(fire&&e.tick<=now)damage38(k,a,4,0)
   }
   if(t>=end&&!wind&&!fire)damage38(k,a,meteor?(e.well?76:36):23,.5,4)
@@ -188,7 +191,7 @@ function field38(e,dt){
   if(!wind&&!fire){
    chime('heavy')
    if(battle){battle.shake=max(battle.shake,meteor?.36:.23);burst(x,z,e.col,r)}
-   if(meteor)meltWave(e)
+   if(meteor){meltWave(e);fieldSpell63(e)}
   }
  }
 }

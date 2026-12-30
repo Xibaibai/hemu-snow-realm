@@ -19,10 +19,15 @@ function swingSound(){
 }
 function swordStrike(){
  const m=p.action,g=battle,stats=gearStats()
+ if(m.mounted){
+  const target=g?foes().sort((a,b)=>D(a.x,a.z)-D(b.x,b.z))[0]:closestWild60(3.5)
+  if(target&&D(target.x,target.z)<3.8)p.face=atan2(target.x-p.x,target.z-p.z)
+ }
+ if(simReady&&!practice)impactTerrain63(p.x+sin(p.face)*1.65,p.z+cos(p.face)*1.65,m.heavy?2.15:1.6,m.heavy?'heavy':'sword')
  if(g)bladeArc(m.combo)
  let broke=false,blocked=false,landed=false
  for(const a of g?foes():animals){
-  if(a.hp<=0)continue
+  if(a.hp<=0||g?.open&&a===g.b&&a.air>1.6+max(p.air,villageRide60?.air||0))continue
   const big=a===g?.b,dir=atan2(a.x-p.x,a.z-p.z)
   const hit=swordContact(m,D(a.x,a.z),dir-p.face,big,big&&g.phase!=='dazed'&&g.guard>=3)
   if(!hit)continue
@@ -60,7 +65,8 @@ function recoilStep(a,dt){
  if(!v)return
  const decay=Math.exp(-6.2*dt),delta=(1-decay)/6.2
  const x=a.x+v.x*delta,z=a.z+v.z*delta
- if(battle||ok(x,z)){a.x=x;a.z=z}
+ if(battle?.open)advanceFoe63(a,v.x*delta,v.z*delta,a===battle.b?.8:.5)
+ else if(battle||ok(x,z)){a.x=x;a.z=z}
  if(battle)limitRing(a,a===battle.b?9:9.75)
  v.x*=decay;v.z*=decay
  if(hypot(v.x,v.z)<.08)a.recoil=null

@@ -41,6 +41,11 @@ const terrain62={
 function leaveBoard60(){
  const q=villageRide60
  if(!q)return
+ if(battle?.open&&!world61.canStand(p.x,p.z,floorAt(p.x,p.z))){
+  const [x,z]=seekOpen63(p.x,p.z,.24)
+  p.x=x;p.z=z;q.y=floorAt(x,z)
+ }
+ if(p.action?.mounted)p.action=null
  villageRide60=p.carve=null
  board.visible=false
  p.vx=p.vz=0
@@ -74,7 +79,7 @@ function launchBearing60(){
  return best
 }
 function toggleBoard60(){
- if(!simReady||practice||ride||lift||battle||!$('chart').hidden||$('gearPanel').open)return
+ if(!simReady||practice||ride||lift||battle&&(!battle.open||battle.pause||battle.end||p.down||p.roll||p.air||p.action&&!p.action.mounted)||!$('chart').hidden||$('gearPanel').open)return
  if(contest){exitWild60();return}
  if(villageRide60){dismount62();return}
  if(controller61.busy()||p.motion&&!p.motion.grounded)return toast('站稳后再穿雪板')
@@ -94,7 +99,7 @@ function toggleBoard60(){
  document.body.classList.add('gliding')
  $('boardBtn').textContent=isTouch?'下板':'下板 B'
  $('ride62').hidden=false
- footer.textContent='W 蹬雪　A / D 压刃　S 制动　空格 蓄力跳　R 冰桥 / 起跳　U 顺风　F 急停　H 回家导航　B 下板'
+ footer.textContent='W 蹬雪　A / D 压刃　S 制动　空格 蓄力跳　R 冰桥 / 起跳　U 顺风　F 急停　J 挥剑　T I O 魔法　H 回家导航　B 下板'
  q.help=footer.textContent
  villageGlide60(0)
  toast(isTouch?'上推蹬雪，左右转向，下拉制动':'自由滑雪 · 松开空格起跳，腾空后可做特技')
@@ -123,14 +128,13 @@ function boardSkill60(k){
  q.cd[k]=now+({r:3,u:4,f:1.5})[k]
  if(k==='r'){
   nature.spell('r',p.x,p.z,5);iceWave()
-  if(riverAt(p.x,p.z)<13.6)riverSpell()
-  else takeOff(q,5.5*q.stats.jump)
+  if(!riverSpell())takeOff(q,5.5*q.stats.jump)
  }else if(k==='u'){
   q.wind=now+1.6;unleash('u')
  }else{
   q.vx=q.vz=q.speed=q.wind=0;q.freeze=.36;unleash('f')
  }
- hitWild60(k)
+ if(!battle)hitWild60(k)
 }
 function villageGlide60(dt){
  const q=villageRide60

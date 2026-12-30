@@ -13,6 +13,7 @@ function inWorld(x,z){
 function blocked42(x,z,pad){
  const a=grid42.get(cell42(x,z))
  if(a)for(let o of a){
+  if(o.broken)continue
  let u=x-o.x,v=z-o.z
  let a=o.c*u-o.s*v,b=o.s*u+o.c*v
  if(abs(a)>=o.w+pad||abs(b)>=o.d+pad)continue

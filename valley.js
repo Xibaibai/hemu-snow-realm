@@ -216,17 +216,14 @@ function trailKeys(k){
  if(k==='g'){openGear60();return true}
  if(contest&&skiKey60(k))return true
  if(villageRide60){
-  if(tricks62[k]){
-   if(!villageRide60.air)toast('起跳后再做特技')
-   else if(startTrick(villageRide60,tricks62[k]))chime('u')
-   return true
-  }
+  if(rideAttack63(k))return true
   if(k==='h'){guideHome62();return true}
   if(k==='e'){
+   const zone=challengeNear63()
+   if(zone>=0&&!villageRide60.air&&!villageRide60.roof){beginDuel(zone);return true}
    const high=villageRide60.roof
    if(!dismount62()||high)return true
   }
-  else if(['r','u','f'].includes(k)){boardSkill60(k);return true}
   else if(!['w','a','s','d',' ','c','n'].includes(k))return true
  }
  if(k==='p'&&!ride&&!contest){stamp();return true}if(k==='n'){advance();return true}if(k==='c'){weatherChange();return true}if(k==='e'){interact();action?.();return true}

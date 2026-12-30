@@ -144,7 +144,7 @@ function tickWaves(dt){
   ground.material.uniforms.age.value=t;ground.material.uniforms.fade.value=fade
   w.light.intensity=fade*(38*Math.exp(-4*t)+20*Math.exp(-9*abs(t-1.08)))
   if(t<.82)for(let a of battle?foes():animals){
-   if(!a.hp||w.hits.has(a)||hypot(a.x-x,a.z-z)>1+min(6.5,t*16))continue
+   if(!a.hp||battle?.open&&a.air>2||w.hits.has(a)||hypot(a.x-x,a.z-z)>1+min(6.5,t*16))continue
    w.hits.set(a,t)
    if(battle){a.chill=now+1.55;strikeEnemy(a,14*gearStats().spell.r,1.55)}
    else a.stun=max(a.stun,1.2)

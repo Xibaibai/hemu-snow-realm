@@ -39,7 +39,7 @@ function follow(dest){
  keys.clear();step(.05);out.push(report());if(Math.hypot(p.x-dest[0],p.z-dest[1])>3) throw Error(JSON.stringify(out))
 }
 follow([0,-59]);tap('e');out.push(!!duel())
-probe.orbit(0,35,.923);walk('s',31);out.push(!!duel())
+probe.orbit(0,35,.923);walk('s',31);if(!duel()?.open)throw Error('left hunt too early');tap('h');out.push(!!duel())
 follow([0,-50]);follow([-32,-50]);follow([25,-35]);follow(probe.platform(15));tap('1');tap('e')
 if(!game().ride)throw Error('return '+JSON.stringify(out))
 for(let i=0;i<4200&&game().station!==2;i++)step(.05)

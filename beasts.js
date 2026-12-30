@@ -234,6 +234,7 @@ function glacialMammoth(body){
 }
 
 function flyingBeast(body,eagle,boss){
+ let jaw,throat
  const skin=eagle?0x36446f:boss?0x303366:0x107081,accent=eagle?gold:boss?0x85fff0:0x78cfff
  const chest=new Form(),wings=[],tail=group(body,0,.73,-.384),head=group(body,0,1,.388)
  const h=new Form(),fan=new Form()
@@ -248,6 +249,11 @@ function flyingBeast(body,eagle,boss){
    if(boss){
      head.position.set(0,1.4,.7)
      head.scale.setScalar(1.32)
+     jaw=group(head,0,-.124,.17)
+     new Form().rock(0,-.025,.254,.16,.073,.275,skin).rock(0,.025,.265,.125,.034,.236,accent).mesh(jaw)
+     const mouth=group(head,0,-.204,.609)
+     mouth.name='frostMouth63'
+     throat=glow(mouth,0,0,0,1.45,iceLight,0)
      chest.stick([0,.86,.218],[0,1.405,.685],.29,skin,.81)
      chest.stick([0,.703,.364],[0,1.35,.896],.186,accent,.72)
      h.rock(0,-.036,.565,.17,.124,.16,skin)
@@ -287,7 +293,28 @@ function flyingBeast(body,eagle,boss){
  }
  chest.mesh(body);fan.mesh(tail);h.mesh(head)
  glow(head,0,.114,.35,.64,accent,.64)
- return (t,run,phase,brace)=>{
+ return (t,run,phase,brace,a)=>{
+   if(boss){
+     const pose=a.flight,ground=pose==='dazed',dive=pose==='dive',breath=pose==='breath'
+     jaw.rotation.x=breath?.62:pose==='frostAim'?.17+.3*brace:.035
+     throat.material.opacity=breath?.94:pose==='frostAim'?.25+.68*brace:0
+     if(pose){
+       const flap=sin(t*6.1),orbit=pose==='orbit'
+       const spread=ground?.78:dive?.11:orbit?.16+.14*flap:.28+.55*flap
+       wings.forEach((wing,i)=>{
+         const side=i?1:-1
+         wing.rotation.set(.08*flap,side*(ground?1.05:dive?.76:.06),side*spread)
+       })
+       body.position.y+=ground?-.253:dive?0:.082*flap
+       body.rotation.z+=orbit?-.31:ground?.08:0
+       body.rotation.x+=dive?.51:pose==='ascend'?-.24:breath?.25:ground?.18:0
+       head.rotation.x=breath?.62:pose==='frostAim'?.18+.34*brace:ground?.47:.11
+       tail.rotation.y=(orbit?.48:.2)*sin(t*3.8)
+       tail.rotation.x=ground?.06:dive?.31:-.18+.15*flap
+       return
+     }
+     for(const wing of wings)wing.rotation.x=wing.rotation.y=0
+   }
    const flap=t*(boss?4.4:7)+run
    body.position.y+=.194+.1*cos(flap)
    wings.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.32+.452*sin(flap)+.422*brace))
@@ -321,6 +348,6 @@ export function makeAnimal60(parent,zone,index){
    body.position.set(0,a.air/size+.03*sin(3*t+a.x)+run*.06*Math.abs(sin(phase))-.134*brace+.106*hit,0)
    body.rotation.set(.19*brace-.301*hit-.262*(a.ram||0),0,.13*hit+1.38*(1-life))
    shade.material.opacity=.56/(1+1.78*a.air)
-   animate(t+a.z*.017,run,phase,brace)
+   animate(t+a.z*.017,run,phase,brace,a)
  }}
 }

@@ -79,11 +79,14 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
  const abilities=[['r','冰'],['f','火'],['t','雷'],['u','风'],['i','陨星'],['o','重力']]
  const walking=new Set(['walk','bus','ledge','air','hang'])
  const boarding=new Set(['board','boardAir'])
+ let boardFight=false
  function update(next){
-  if(mode===next)return
+  const fighting=next==='board'&&document.body.classList.contains('dueling')
+  if(mode===next&&fighting===boardFight)return
+  boardFight=fighting
   // Keep captured fingers and camera gestures through takeoff and landing.
   if(walking.has(mode)&&walking.has(next)||boarding.has(mode)&&boarding.has(next))skills.hidden=true
-  else reset(boarding.has(next)&&walking.has(mode)||boarding.has(mode)&&walking.has(next))
+  else reset(boarding.has(next)&&(walking.has(mode)||mode==='fight')||boarding.has(mode)&&next==='fight')
   mode=pad.dataset.mode=next
   if(lastMove)move(lastMove)
   actions.replaceChildren();skills.replaceChildren()
@@ -94,10 +97,15 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
   if(next==='air')primary=[['e','抓取'],[' ','高跳']]
   if(next==='hang')primary=[['x','松手'],['e','攀上'],[' ','蹬离']]
   if(fight){primary=[['menu','技能'],[' ','翻滚'],['l','重击'],['j','剑击'],['escape','暂停']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
+  if(fight&&document.body.classList.contains('open63'))extra.push(['b','滑雪'])
   if(next==='end')primary=[['y','再战'],['e','离开']]
   if(next==='pause')primary=[['y','重试'],['escape','继续']]
   if(ski)primary=next==='wild'?[['r','冰台'],['u','风翼'],['f','融雪'],['j','挥刃'],['k','抓板'],[' ','跳跃'],['b','下板']]:[['b','下板'],['k','抓板'],[' ','跳跃']]
-  if(next==='board')primary=[['r','冰台'],['u','顺风'],['f','急停'],['e','互动'],[' ','跳跃']]
+  if(next==='board'){
+   primary=[['menu','技能'],['r','冰台'],['u','顺风'],['f','急停'],['e',boardFight?'下板':'互动'],['j','挥剑'],[' ','跳跃']]
+   extra=[['t','雷'],['i','陨星'],['o','重力']]
+   if(boardFight)extra.push(['h','撤离'],['escape','暂停'])
+  }
   if(next==='boardAir')primary=[['i','前空翻'],['o','后空翻'],['j','360°'],['l','720°'],['k','抓板']]
   if(next==='ride')primary=[['e','乘车']]
   if(next==='lift')primary=[]

@@ -9,6 +9,16 @@ const make=(walls,extras={})=>createCollisionWorld({
  walls,models:[],buildings:[],floorAt:()=>0,inWorld:(x,z)=>Math.abs(x)<100&&Math.abs(z)<100,...extras
 })
 const crate={x:0,z:0,w:1,d:1,angle:0,kind:'crate',top:1.2}
+test('destroyed props release the same collision, camera and ledge queries',()=>{
+ const block={...crate},w=make([block])
+ assert.equal(w.canStand(0,0,0),false)
+ assert.ok(w.ledge(0,-2,0,0,1))
+ block.broken=true
+ assert.equal(w.canStand(0,0,0),true)
+ assert.equal(w.intersects(0,0,.5),false)
+ assert.equal(w.sample(0,0).kind,'ground')
+ assert.equal(w.ledge(0,-2,0,0,1),null)
+})
 test('capsule clears a rounded corner and keeps support until its last point leaves',()=>{
  const w=make([crate])
  assert.equal(w.canStand(1.2,1.2,0),true)

@@ -40,6 +40,14 @@ export function createNaturalIce(T,scene,riverX,nearBridge,WATER_Y){
   }
   dirty=true
  }
+ // The ice beast seals just its reach. Subsequent weather and impacts
+ // operate on these same cells, including after a save and restore.
+ function freezeReach(z){
+  for(let j=Math.max(0,Math.ceil((z-12-start)/step));j<rows&&start+j*step<=z+12;j++){
+   for(let k=j*cols;k<(j+1)*cols;k++)ice[k]=Math.max(.14,ice[k])
+  }
+  revision++;dirty=true;refresh=0
+ }
  function advance(world,p){
   const clock=world.elapsedHours
   if(!Number.isFinite(clock))return
@@ -134,13 +142,18 @@ export function createNaturalIce(T,scene,riverX,nearBridge,WATER_Y){
   s.damage+=dt*overload*.95
   stress.set(a,s);dirty=true
   if(s.damage<1)return
-  heat(p.x,p.z,2.25,.36)
+  fracture(p.x,p.z,2.25)
+ }
+ function fracture(x,z,radius){
+  if(!solid(x,z))return false
+  heat(x,z,Math.max(2.25,radius),.85)
   for(let n=0;n<8;n++){
    const angle=n*2.4
-   pieces.push({x:p.x+.52*Math.sin(angle),z:p.z+.52*Math.cos(angle),angle,r:.52+.27*Math.cos(n*5),life:18+n})
+   pieces.push({x:x+.52*Math.sin(angle),z:z+.52*Math.cos(angle),angle,r:.52+.27*Math.cos(n*5),life:18+n})
   }
   if(pieces.length>48)pieces.splice(0,pieces.length-48)
   refresh=0
+  return true
  }
  function drift(dt,world,p){
   const {windX,windZ,temp}=world.air,t=world.time
@@ -193,5 +206,5 @@ export function createNaturalIce(T,scene,riverX,nearBridge,WATER_Y){
   previousHours=data.hours;stress.clear();pieces.length=0;dirty=true;refresh=0
   return true
  }
- return {get revision(){return revision},update,solid,save,restore,thickness,surfaceY,heat}
+ return {get revision(){return revision},update,solid,save,restore,thickness,surfaceY,heat,freezeReach,fracture}
 }

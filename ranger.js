@@ -275,17 +275,30 @@ export function hero(scene){
     if(p.carve){
       locomotion(null)
       const q=p.carve,e=q.edge,air=sat(q.air),speed=sat(q.speed/13),grab=sat(q.grab||0),bend=.075*speed+.108*q.charge+.09*q.tuck+.122*q.land+.06*air
+      // Local +X follows the board nose. Sweep out past the leading shoulder.
+      const slash=air?0:sat(q.slash||0),cut=ease((slash-.12)/.58)
+      const reach=ease(slash/.18)*(1-ease((slash-.71)/.29)),twist=(.26-.57*cut)*reach
+      blade.pivot.visible=slash>0
+      if(slash){
+       const arc=-1.2+2.35*cut,lift=.49-.62*cut+.25*cut*(1-reach)
+       blade.pivot.quaternion.setFromUnitVectors(yaxis,vec(cos(arc)*cos(lift),sin(lift),sin(arc)*cos(lift)))
+       blade.gleam.material.opacity=.22+.76*reach
+      }
       root.position.copy(q.mount.position);root.quaternion.copy(q.mount.quaternion);root.rotateY(-PI/2);root.scale.setScalar(.95)
       root.translateY(.119)
       body.position.set(.046+.064*q.tuck+.12*grab,.536-bend-.14*grab,-e*.065+.08*grab)
-      body.rotation.set(.16+.29*q.tuck+.04*e+.62*grab,.56-e*.15,-.08-.12*q.tuck+.13*air-.62*grab,'YXZ')
-      head.rotation.set(-.22-.17*q.tuck,.88+e*.19-.48*q.brake,.08+e*.16)
+      body.rotation.set(.16+.29*q.tuck+.04*e+.62*grab,.56-e*.15+twist,-.08-.12*q.tuck+.13*air-.62*grab,'YXZ')
+      head.rotation.set(-.22-.17*q.tuck,.88+e*.19-.48*q.brake-twist*.8,.08+e*.16)
       for(let i=0;i<2;i++){
        const d=i?1:-1,foot=legs[i].paw.position
        foot.set(.37*d,.106,0);legs[i].paw.rotation.set(0,d*.28,0)
        joint(legs[i].bones,vec(.18*d,body.position.y+.034,body.position.z),foot,vec(d*.51,0,1),.292)
        const origin=vec(d*.308,.419,.034).applyQuaternion(body.quaternion).add(body.position),hand=arms[i].hand.position
        hand.set(d*(.69-.17*q.tuck-.13*q.charge),body.position.y+.26+d*e*.23+.27*air+.05*sin(t*5+i)-.09*q.tuck,-.16*d+.19-.28*e)
+       if(i&&reach){
+        hand.lerp(vec(.74+.12*sin(PI*cut),body.position.y+.55-.27*cut,-.48+.76*cut),reach)
+        hand.sub(origin).clampLength(0,.6).add(origin)
+       }
        if(grab&&i)hand.lerp(vec(.64,-.045,.23),grab)
        joint(arms[i].bones,origin,hand,vec(d*.5,-1,-.4),.289)
        ears[i].rotation.set(-.16-.31*speed+.07*sin(t*12+i),0,-.06*d)
@@ -298,7 +311,7 @@ export function hero(scene){
       }
       shadow.position.set(p.x,g.height(p)-.06,p.z);shadow.rotation.z=q.slope;shadow.scale.set(2.2,1,1.3);shadow.material.opacity=.58-.34*air
       secondary({p,t,dt,yaw:p.face,turn:q.edge,moving:q.speed,windX:g.windX,windZ:g.windZ})
-      trace(blade,t,false,false)
+      trace(blade,t,slash>.15&&slash<.73,false)
       prevUser=null;return
     }
     shadow.rotation.z=0;root.rotation.set(0,0,0,'XYZ')

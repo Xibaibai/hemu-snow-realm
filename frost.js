@@ -62,7 +62,7 @@ function bladeArc(combo){
  m.userData.dispose=true;m.castShadow=false;o.rotation.y=p.face
 }
 function addIce(x,z,solid){
- let o=group(scene,x,0,z)
+ let o=group(scene,x,battle.open?floorAt(x,z):0,z)
  let m=mesh(o,new T.CircleGeometry(solid?2.1:3.3,32),new T.MeshBasicMaterial({color:0x51c8ff,transparent:true,opacity:.46,depthWrite:false}),0,.095,0)
  m.rotation.x=-A;m.userData.dispose=true;m.castShadow=false
  if(solid)for(let j=-1;j<=1;j++){
@@ -89,7 +89,7 @@ function stageTick(g,dt){
  if(g.stage===2&&now>g.spawn){
  g.spawn=now+17
  for(let i=0;i<3;i++){
- let t=2*PI*i/3+g.t*.4,x=sin(t)*5,z=-65+cos(t)*5
+ let t=2*PI*i/3+g.t*.4,x=(g.open?b.x:0)+sin(t)*5,z=(g.open?b.z:-65)+cos(t)*5
  if(D(x,z)>1.65&&hypot(b.x-x,b.z-z)>1.9)addIce(x,z,true)}
  }
  if(b.hp<=.3*g.maxHP&&!g.rage){
@@ -101,17 +101,18 @@ function stageTick(g,dt){
  let a=g.ice[i];a.life-=dt
  if(a.life<=0){discard(a.o);g.ice.splice(i,1);continue}
  let d=D(a.x,a.z)
- if(a.solid&&d<1.24&&!p.air){let t=atan2(p.x-a.x,p.z-a.z);p.x=a.x+1.24*sin(t);p.z=a.z+1.24*cos(t)}
+ if(a.solid&&d<1.24&&!p.air&&!villageRide60){let t=atan2(p.x-a.x,p.z-a.z);if(g.open)movePlayer63((1.24-d)*sin(t),(1.24-d)*cos(t));else{p.x=a.x+1.24*sin(t);p.z=a.z+1.24*cos(t)}}
  }
 }
 function startSlam(g){
  phase34('leap',1.78)
- let o=g.warn=effect(0,-65,2,()=>{})
- let dir=atan2(p.x,p.z+65)+1.1
- g.safe={x:sin(dir)*5,z:-65+cos(dir)*5}
+ const X=g.open?g.b.x:0,Z=g.open?g.b.z:-65
+ let o=g.warn=effect(X,Z,2,()=>{})
+ let dir=atan2(p.x-X,p.z-Z)+1.1
+ g.safe={x:X+sin(dir)*5,z:Z+cos(dir)*5}
  let m=mesh(o,new T.CircleGeometry(10.5,72),new T.MeshBasicMaterial({color:0xf33346,transparent:true,opacity:.33,depthWrite:false}),0,.13,0)
  m.rotation.x=-A;m.userData.dispose=true;m.castShadow=false
- let safe=group(o,g.safe.x,.16,g.safe.z+65)
+ let safe=group(o,g.safe.x-X,.16,g.safe.z-Z)
  ring34(safe,3,0x5effeb,1,.22).userData.dispose=true
  stain(safe,0x35ffe7,6,.97,true).position.y=.08
  let f=new Form
@@ -121,12 +122,14 @@ function startSlam(g){
  let pt=[sin(a)*k*1.68+ar()-.5,.18,cos(a)*k*1.68+ar()-.5]
  f.stick(old,pt,.046,0xffb280,.55,4);old=pt}}
  f.mesh(o,new T.MeshBasicMaterial({vertexColors:true})).userData.dispose=true
+ groundWarning63(o)
 }
 function slamTick(g){
  g.b.air=4.6*sin(PI*limit(1-g.timer/1.78,0,1))
  if(g.timer<=0){
  g.b.air=0
- if(D(g.safe.x,g.safe.z)>3)hurt(34,g.b,true)
+ if(g.open)impactTerrain63(g.b.x,g.b.z,8,'quake')
+ if(D(g.safe.x,g.safe.z)>3&&(!g.open||D(g.b.x,g.b.z)<10.5))hurt(34,g.b,true)
  else say34('完美避震',.81)
  burst(g.b.x,g.b.z,0x87fbff,8);g.shake=.4;chime('heavy');phase34('recover',1.25)
  }}

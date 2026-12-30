@@ -261,15 +261,15 @@ onkeydown=e=>{
  if($('settingsPanel').open)return
  if(e.target.tagName==='INPUT'){if(e.key==='Escape')toggle();return}
  enableSound();if(e.repeat||e.ctrlKey&&e.key!=='Control'||e.altKey||e.metaKey)return
- let k=e.key.toLowerCase();if(k==='y'&&battle&&$('chart').hidden){beginDuel();return}if(battle){e.preventDefault();if(k==="j"||k==="l")keys.add(k);combatKey(k);return}if(k===' '||k==='control')e.preventDefault();if(trailKeys(k))return;keys.add(k)
+ let k=e.key.toLowerCase();if(k==='y'&&battle&&$('chart').hidden){beginDuel();return}if(battle){e.preventDefault();if(!villageRide60&&(k==="j"||k==="l"))keys.add(k);combatKey(k);return}if(k===' '||k==='control')e.preventDefault();if(trailKeys(k))return;keys.add(k)
  if('rftjuiol'.includes(k))cast(k)
 }
 onkeyup=e=>keys.delete(e.key.toLowerCase());onblur=()=>{cancelCharge();drag=null;keys.clear();rideFX62?.({p,q:null,dt:0})}
-onwheel=e=>{if($('gearPanel')?.open||$('settingsPanel').open||battle||!$('chart').hidden)return;zoom=min(36,max(10,zoom+e.deltaY*.014))}
+onwheel=e=>{if($('gearPanel')?.open||$('settingsPanel').open||battle&&!battle.open||!$('chart').hidden)return;zoom=min(36,max(10,zoom+e.deltaY*.014))}
 r.domElement.onpointerdown=e=>{if(isTouch&&e.pointerType!=='mouse')return;drag=[e.clientX,e.clientY];r.domElement.setPointerCapture(e.pointerId)}
 onpointermove=e=>{
  if(isTouch&&e.pointerType!=='mouse')return
- if(drag&&!contest&&!battle){angle-=(e.clientX-drag[0])*.006;pitch=min(1.19,max(.09,pitch+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]}
+ if(drag&&!contest&&(!battle||battle.open)){angle-=(e.clientX-drag[0])*.006;pitch=min(1.19,max(.09,pitch+(e.clientY-drag[1])*.004));drag=[e.clientX,e.clientY]}
  else pointer.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2)
 }
 onpointerup=e=>{if(e.pointerType==='mouse')drag=null}
@@ -357,9 +357,10 @@ function step(dt){
  if(lift||ride||contest||villageRide60||battle&&(battle.end||p.down||p.roll)){x=z=0;l=0}let m=p.action
  let contact=false
  if(m){l*=m.charging?.18:.32;contact=tickAction(m,dt)}
- if(m?.advance){
+ if(villageRide60)villageRide60.slash=p.action?.mounted?limit(p.action.age/p.action.duration,.001,1):0
+ if(m?.advance&&!villageRide60){
  let t=min(1,m.age/m.hit),dist=m.advance*t*t*(3-2*t),delta=dist-(m.moved||0)
- let ax=p.x+sin(p.face)*delta,az=p.z+cos(p.face)*delta;if(onFoot?world61.canStand(ax,az,p.motion.y):ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
+ let ax=p.x+sin(p.face)*delta,az=p.z+cos(p.face)*delta;if(battle?.open)movePlayer63(ax-p.x,az-p.z);else if(onFoot?world61.canStand(ax,az,p.motion.y):ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
  }
  if(contact){swordStrike();if(!battle)hitWild60('j',m)}
  const {windX,windZ}=nature.air
@@ -374,7 +375,7 @@ function step(dt){
    speed:powderSpeed()*(progress.warm>now?.5+.5*footing.speed:footing.speed),grip:footing.grip,
    icy:ground.ice>.01,wood:nearBridge(p.x,p.z),depth:ground.depth,water:wet,
    flowX:waterFlow,flowZ:.42+nature.rise*3,windX,windZ})
- }else{
+ }else if(!villageRide60){
  let grip=(onSheet(p)||frozen42(p.x,p.z))&&!p.air&&!p.roll&&!p.down?(x||z?5.6:2.25):19
  let follow=1-Math.exp(-grip*dt);
  p.vx+=((x*c+z*s)*l-p.vx)*follow;p.vz+=((z*c-x*s)*l-p.vz)*follow
@@ -387,14 +388,18 @@ function step(dt){
  if(!m&&(x||z))p.face=atan2(p.vx,p.vz)
  if(battle&&onIce(p)) {p.vx=p.vx*.35+(battle.slideX||0)*.65;p.vz=p.vz*.35+(battle.slideZ||0)*.65}
  if(battle){battle.slideX=p.vx;battle.slideZ=p.vz}
- if(waterWalk(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
- if(waterWalk(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
+ if(battle?.open)movePlayer63(p.vx*dt,p.vz*dt)
+ else{
+  if(waterWalk(p.x+p.vx*dt,p.z))p.x+=p.vx*dt
+  if(waterWalk(p.x,p.z+p.vz*dt))p.z+=p.vz*dt
+ }
  }
  riverWater?.tick(dt,now,p,!ride&&!lift&&!contest&&!villageRide60&&(!p.motion||p.motion.grounded)&&waterDepth(p.x,p.z)>.06,nature.rise)
- focus.lerp(V(p.x-(contest?1.4:0),(villageRide60?1.85+villageRide60.air*.65:contest?1.05+contest.air*.35:ride?3.7:look?1.6:showcase?1.77:2.8)+state.height(p)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
- if(battle)focus.lerp(V((p.x+battle.b.x)*.36,1.15,-64+(p.z+65)*.4+(battle.b.z+65)*.34),1-Math.exp(-6*dt))
+ if(battle?.open)aimEncounter63(battle,dt)
+ else focus.lerp(V(p.x-(contest?1.4:0),(villageRide60?1.85+villageRide60.air*.65:contest?1.05+contest.air*.35:ride?3.7:look?1.6:showcase?1.77:2.8)+state.height(p)-.12,p.z),1-Math.exp(-(contest?18:9)*dt))
+ if(battle&&!battle.open)focus.lerp(V((p.x+battle.b.x)*.36,1.15,-64+(p.z+65)*.4+(battle.b.z+65)*.34),1-Math.exp(-6*dt))
  cam.position.copy(focus).add(V(s*cos(pitch),sin(pitch),c*cos(pitch)).multiplyScalar(zoom))
- const cameraTarget61=follow61({dt,p,angle,zoom,pitch,look,active:onFoot||!!villageRide60,ride:villageRide60,shake:shakeLevel})
+ const cameraTarget61=follow61({dt,p,angle,zoom:zoom+(battle?.pullback||0),pitch,look,active:onFoot||!!villageRide60||!!battle?.open,combat:battle?.open?{y:floorAt(p.x,p.z),grounded:true}:null,ride:villageRide60,shake:shakeLevel})
  worldSky.position.set(cam.position.x,54+height(p.x,p.z),cam.position.z);cam.position.y=max(cam.position.y,height(cam.position.x,cam.position.z)+1.9);cam.lookAt(cameraTarget61);combatCamera(dt);cam.updateMatrixWorld();for(const o of signs){let v=o.getWorldPosition(V()).applyMatrix4(cam.matrixWorldInverse);o.visible=!showcase&&!battle&&!(villageRide60&&o.userData.course)&&-v.z>zoom*(contest?1.6:villageRide60 ? .94 : .71)&&-v.z<60}
  for(let o of models){
  let dx=o.x-p.x,dz=o.z-p.z,d=dx*s+dz*c
@@ -409,7 +414,7 @@ function step(dt){
  feedback61({dt,p,now,sound:sound35,windX,windZ})
  rideFX62({dt,p,q:villageRide60,sound:document.hasFocus()?sound35:null,windX,windZ})
  villagePhysics.update(dt,nature,p)
- lifeTick(dt);tickAtlas(dt);fieldTick60(dt);tickWaves(dt);cat.update(state,now,dt);for(let f of locals)f(now,p)
+ tickDestruction63(dt);lifeTick(dt);tickAtlas(dt);fieldTick60(dt);tickWaves(dt);cat.update(state,now,dt);for(let f of locals)f(now,p)
  updateFx();tickElements(dt);if(battle)paintDuel(dt);mixLamps()
  for(let b of animals){recoilStep(b,dt);b.stun=max(0,b.stun-dt);b.dead=max(0,b.dead-dt);b.flash=max(0,b.flash-dt);b.model.update(b,state,now,dt);b.model.root.visible=!!(b.hp>0||b.dead)}
  
@@ -439,7 +444,7 @@ async function init(){
  cat=hero(scene)
  
  for(let j=0;j<3;j++)animals.push({model:wolf(scene),x:0,z:0,hp:0,face:0,vx:0,vz:0,wind:0,leap:0,flash:0,air:0,dead:0,stun:0})
- guardian=wolf(scene,true);buildRange();villageLife();finishWinter(scene,grove,tint37);finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit()
+ guardian=wolf(scene,true);buildRange();villageLife();finishWinter(scene,grove,tint37);initDestruction63();finishTown();relocate(OX-4.5,OZ+8);nav=sites[0];winterInit()
  naturalIce=createNaturalIce(T,scene,riverX,nearBridge,WATER_Y)
  villagePhysics=createVillagePhysics(T,scene,models,lamps,lanterns)
  for(const m of [...buildings42,...models])nature.shelter(m.x,m.z,min(12,m.w+4))
@@ -453,13 +458,13 @@ async function init(){
  if(isTouch)touchUpdate=initTouch({
   canvas:r.domElement,keys,cancelCharge,
   press:key=>window.dispatchEvent(new KeyboardEvent('keydown',{key,cancelable:true})),
-  rotate:(dx,dy)=>{if(!contest&&!battle){angle-=dx*.008;pitch=limit(pitch+dy*.006,.09,1.19)}},
-  pinch:factor=>{if(!contest&&!battle)zoom=limit(zoom*factor,10,36)},
+  rotate:(dx,dy)=>{if(!contest&&(!battle||battle.open)){angle-=dx*.008;pitch=limit(pitch+dy*.006,.09,1.19)}},
+  pinch:factor=>{if(!contest&&(!battle||battle.open))zoom=limit(zoom*factor,10,36)},
   aim:()=>pointer.set(0,.1)
  })
  function draw(dt){
   step(dt)
-  if(touchUpdate)touchUpdate(battle?(battle.end?'end':battle.pause?'pause':'fight'):contest?(contest.wild?'wild':'ski'):villageRide60?(villageRide60.air?'boardAir':'board'):ride?'ride':lift?'lift':controller61.hanging()?'hang':p.motion&&!p.motion.grounded?'air':ledgeHint61?'ledge':$('hint').textContent.startsWith('乘 ')?'bus':'walk')
+  if(touchUpdate)touchUpdate(battle?.end?'end':battle?.pause?'pause':battle&&!villageRide60?'fight':contest?(contest.wild?'wild':'ski'):villageRide60?(villageRide60.air?'boardAir':'board'):ride?'ride':lift?'lift':controller61.hanging()?'hang':p.motion&&!p.motion.grounded?'air':ledgeHint61?'ledge':$('hint').textContent.startsWith('乘 ')?'bus':'walk')
   snowRender.update(p.x,p.z);renderAlpine()
  }
  draw(.016)
@@ -470,7 +475,7 @@ async function init(){
  document.querySelector('#load').remove()
  if(saveWarning)toast(saveWarning)
  window.probe={nature,naturalIce,saveEnvironment,villagePhysics,winterArt,atlas42,shops:atlas42.shops,buildings42,bus,route42,flow42,shopTarget,riverX,riverAt,canCross,waterDepth,waterWalk,riverWater,atmosphere,inn,dispatch,people,banks,height,lines,sectors,journey:()=>({lift,service,choice,leg}),elements,waves,grove,onSheet,wildObjects,duel:()=>battle,animals,board,cat,gates,climate,step,sites,stops,platform,totems,route,draw,p,keys,cast,wolves,log,ok,models,scene,cam,r,game:()=>({ride,station,contest,progress,action,angle,nav}),relocate,orbit:(q,v,h)=>{angle=q;zoom=v;pitch=h}}
- Object.assign(window.probe,{world61,controller61,practiceStart61,villageBoard61:()=>villageRide60,ski,gearStats,level60,field60,hunting60,wildFoes60,beginDuel,leaveDuel,riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
+ Object.assign(window.probe,{world61,destruction63,controller61,practiceStart61,villageBoard61:()=>villageRide60,ski,gearStats,level60,field60,hunting60,wildFoes60,beginDuel,leaveDuel,riverQuestState,riverQuestTarget,riverQuestSites,frozen42})
  if(showcase){gallery58();draw(.016)}
  else if(practice){
   beginDuel();draw(.016)
