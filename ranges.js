@@ -18,6 +18,7 @@ function relief(x,z){
 function buildRange(){
  const src=new Form; spruce(src,8,2);src.stick([0,0,0],[0,5,0],.2,0x54312b,.5)
  const tree=src.mesh(null),random=rng(722),dummy=new T.Object3D(),ground=snowMat();ground.vertexColors=false
+ snowRender.surface(ground,'ground')
  buildIceCave60()
  for(let i=0;i<27;i++){
  let start=200+i*100,root=group(scene),g=new T.PlaneGeometry(100,240,100,120).rotateX(-A),a=g.attributes.position

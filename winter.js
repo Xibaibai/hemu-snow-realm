@@ -1,15 +1,16 @@
-// Each keyframe sets direct light, skylight, haze and the mountain panorama.
+import {lightPhase,installMountainSky} from './light64.js'
+// Each keyframe sets direct light, skylight, haze and night activity.
 const cycle=[
- [0,0x8abfff,.49,0x729bfc,.75,0x243d74,0x384c85,1],
- [6,0xffbe98,.5,0x9daded,1,0x9988ab,0xd18f99,.65],
- [8,0xffba74,2.35,0x9dbbfc,1.18,0xf8bfa0,0xffd095,.08],
- [13,0xffebcf,2.04,0xb5d5ff,1.38,0xb6d3ed,0xffffff,0],
- [17,0xffae68,2.45,0xa0bafa,1.1,0xe59c8b,0xffbc93,.18],
- [18.8,0xa3bfff,.85,0x879ff2,1.05,0x546caa,0x816fbe,.9],
- [21,0x83b8ff,.46,0x6b95f6,.68,0x203766,0x34467b,1],
- [24,0x8abfff,.49,0x729bfc,.75,0x243d74,0x384c85,1]]
+ [0,0x8abfff,.49,0x729bfc,.75,0x243d74,1],
+ [6,0xffbe98,.5,0x9daded,1,0x9988ab,.65],
+ [8,0xffba74,2.35,0x9dbbfc,1.18,0xf8bfa0,.08],
+ [13,0xffebcf,2.04,0xb5d5ff,1.38,0xb6d3ed,0],
+ [17,0xffae68,2.45,0xa0bafa,1.1,0xe59c8b,.18],
+ [18.8,0xa3bfff,.85,0x879ff2,1.05,0x546caa,.9],
+ [21,0x83b8ff,.46,0x6b95f6,.68,0x203766,1],
+ [24,0x8abfff,.49,0x729bfc,.75,0x243d74,1]]
 const climate={hour:8.1,dark:.9,snow:.25,cover:.08,mode:0,rate:1/24,prints:0}
-const uCover={value:0},uNight={value:0},uTime={value:0},uSnow={value:0}
+const uCover={value:0},phase64=new T.Vector4()
 const seasons=[8,13,17,18.8,22],forecast=['自动','晴','小雪','大雪','风雪']
 function skipWeather(target,nextDay=false){
  if(climate.mode)climate.snow=[0,0,.28,.7,1][climate.mode]
@@ -67,18 +68,7 @@ function stampsUI(){
 function winterInit(){
  scene.add(fill)
  $('hour').onclick=advance;$('weather').onclick=weatherChange
- worldSky.material.onBeforeCompile=sh=>{
- Object.assign(sh.uniforms,{night:uNight,clockTime:uTime,storm:uSnow})
- sh.fragmentShader='uniform float night,clockTime,storm;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
- vec2 st=vMapUv;
- float wave=.57+.042*sin(st.x*31.+clockTime*.23)+.016*cos(st.x*78.+clockTime*.34);
- float y=st.y-wave;
- float veil=smoothstep(-.06,.04,y)*exp(-max(0.,y)*9.)*(.52+.28*sin(189.*st.x+y*3.+clockTime)+.2*sin(st.x*800.+clockTime*.7));
- vec2 k=st*vec2(950.,160.);
- float star=step(.979,fract(sin(dot(floor(k),vec2(42.7,87.3)))*15432.))*(1.-smoothstep(.02,.23,length(fract(k)-.5)))*smoothstep(.55,.69,st.y);
- diffuseColor.rgb+=pow(night,4.)*(1.-storm)*(veil*mix(vec3(.03,.59,.51),vec3(.41,.1,.7),smoothstep(.03,.21,y))+star);
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.4,.53),storm*.58);`)
- }
+ installMountainSky(worldSky.material,phase64,scene.fog.color,atmosphere)
  for(let o of models){
  let {p:b,w,d,top}=o
  const pane=b.children.find(m=>m.material.isMeshBasicMaterial&&!m.material.map)
@@ -129,22 +119,25 @@ function winterTick(dt){
  c.snow+=(power-c.snow)*(1-Math.exp(-dt*1.35))
  nature.tick(dt,c)
  const {windX:wind,windZ,temp}=nature.air
- let s=c.snow,dark=c.dark=mix(7)
+ let s=c.snow,dark=c.dark=mix(6)
  if(now-lastSave>45){lastSave=now;saveEnvironment()}
  const local=nature.sample(p.x,p.z)
  $('conditions').textContent=temp.toFixed(1)+'°C · 积雪 '+Math.round(local.depth*100)+' cm · 风 '+hypot(wind,windZ).toFixed(1)+' m/s'+(local.ice>.005&&local.depth<.04?' · 路滑':'')
  // A continuous 3.5 cm blanket hides the substrate. Track depth stays local.
  c.cover=limit(nature.baseDepth/.035,0,1)
- uCover.value=limit((nature.baseDepth-.025)/.12,0,1);uTime.value=now;uNight.value=dark;uSnow.value=s
+ uCover.value=limit((nature.baseDepth-.025)/.12,0,1)
  let mins=Math.floor(h*60),time=String(Math.floor(mins/60)).padStart(2,'0')+'∶'+String(mins%60).padStart(2,'0')
  $('hour').textContent=time+'  '+(h<5||h>20?'星夜':h<9?'晨曦':h<16?'白昼':h<18?'夕照':'蓝调')+(isTouch?'':'  N')
  $('weather').textContent=(c.mode?forecast[c.mode]:'自动 · '+(s<.1?'晴':s<.45?'小雪':'大雪'))+(isTouch?'':'  C')
- ambient.color.copy(tint(3));ambient.intensity=mix(4)+.32*s
- ambient.groundColor.copy(tint(3)).multiplyScalar(.48)
- sun.color.copy(tint(1));sun.intensity=mix(2)*(1-.8*s)
- sun.position.set(p.x+24*sin((h-13)*.29),height(p.x,p.z)+13+16*max(0,cos((h-13)*.45)),p.z+14)
- scene.background.copy(tint(5));scene.fog.color.copy(tint(5));scene.fog.density=p.x>66&&abs(p.z+40)<13?.00285+.012*s*s:.0049+.017*s*s
- worldSky.material.color.copy(tint(6))
+ lightPhase(h,s,phase64)
+ ambient.color.copy(tint(3)).lerp(C(0x96c1ff),.38*phase64.x)
+ ambient.intensity=mix(4)+.37*s+.09*phase64.y
+ ambient.groundColor.copy(ambient.color).multiplyScalar(.58)
+ sun.color.copy(tint(1)).lerp(C(0xffcf91),.35*phase64.x);sun.intensity=mix(2)*(1-.8*s)
+ sun.position.set(p.x+24*sin((h-13)*PI/12),height(p.x,p.z)+10.8+18.2*max(0,cos((h-13)*.45)),p.z+14)
+ scene.fog.color.copy(tint(5));scene.fog.density=p.x>66&&abs(p.z+40)<13?.00285+.012*s*s:.0049+.017*s*s
+ scene.fog.color.lerp(C(0x9cb5d2),.21*phase64.x+.42*s*(1-phase64.y))
+ scene.background.copy(scene.fog.color)
  tickAtmosphere(now,sun,climate)
  for(let {o,pane,source,smoke,halo,seed} of homes){
  let warm=limit((dark-seed*.45)*2.4,0,1),near=D(o.x,o.z)<42

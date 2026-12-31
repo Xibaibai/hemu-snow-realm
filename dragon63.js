@@ -129,7 +129,7 @@ function dragonStep63(g,dt){
      burst(t.x,t.z,0xc3ffff,t.r)
      impactTerrain63(t.x,t.z,t.r,'dive')
      if(D(t.x,t.z)<t.r)hurt(25,b,true)
-     enter('dazed',3.6,'霜龙落地 · 近战伤害提高 55%')
+     enter('dazed',3.6,'霜龙落地 · 伤害提高 55%')
      b.stun=g.timer;g.guard=0
    }
  }

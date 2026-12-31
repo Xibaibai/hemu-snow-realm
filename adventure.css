@@ -8,6 +8,13 @@
 #boardBtn,#gearBtn{color:#afeee8;background:#143644ed;border-color:#79b6b6}
 .gliding #boardBtn{background:#ffe0ab;color:#173345}
 .dueling #field60,.ski #field60{display:none}
+#action64{position:absolute;bottom:17%;left:50%;transform:translateX(-50%);white-space:nowrap;color:#dcfeff;letter-spacing:2px;text-shadow:0 2px 4px #001327;font-weight:700;font-size:14px;border-bottom:2px solid #91e7f5;background:linear-gradient(90deg,transparent,#0a2a43d9 20%,#0a2a43d9 80%,transparent);padding:4px 28px}
+#action64.ready{color:#ffeaad;border-color:#ffcb67}
+.mobile #action64{font-size:12px;bottom:18%;letter-spacing:1px}
+#touchPad[data-mode=fight] [data-key=q]{border-color:#9df5f9;background:#155264ed}
+#touchPad[data-mode=fight] [data-key=e]{border-color:#ffdca2;background:#793f2ded}
+#touchPad[data-mode=fight] button.held{color:#0e2842;background:#ffe1a8}
+@media(orientation:portrait){.mobile #action64{bottom:calc(var(--b) + 194px)}}
 #touchPad #actions [data-key=b]{position:fixed;top:8px;right:var(--r);background:#684431}
 .mobile #field60{bottom:calc(var(--b) + 51px);font-size:11px;white-space:normal;max-width:42vw;text-align:center}
 .mobile #race{max-width:calc(100vw - 150px);width:max-content}

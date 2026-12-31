@@ -22,6 +22,7 @@ const path=require('node:path'),assert=require('node:assert/strict')
    await page.evaluate(()=>probe.draw(.016))
    await page.screenshot({path:path.resolve(process.env.SNOW_SHOTS,name+'.jpg'),quality:92})
   }
+  assert.equal(await page.evaluate(()=>probe.flow42.steam.length),0,'spell warm-up left visible steam')
   await shot('home')
   const step=n=>page.evaluate(n=>{for(let i=0;i<n;i++)probe.step(.04)},n)
   const gear=()=>page.evaluate(()=>probe.game().progress)

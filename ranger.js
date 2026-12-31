@@ -1,4 +1,5 @@
 import {motionLayer} from './motion.js'
+import {heroPose64} from './hero-poses64.js'
 import {createLocomotion} from './animation-controller.js'
 import {footIK} from './foot-ik.js'
 import {createSecondaryMotion} from './secondary-motion.js'
@@ -7,6 +8,12 @@ import {Form,group,vec,glow,stain} from './art.js'
 import {sin,cos,clamp,PI,hypot} from './world.js'
 const ink=0x231b31,coat=0x147b82,pale=0xffebc6,fur=0xe0914a,tan=0x673129,red=0xf34539,gold=0xffbc48,mid=0x223359
 const sat=x=>clamp(x,0,1),ease=x=>sat(x)**2*(3-2*sat(x)),tau=PI*2
+// Snow receives contact shadows directly. Keep the old decal on other surfaces.
+function shadowScale(p,surface){
+ if(p.carve?.roof||surface==='ice'||surface==='roof'||surface==='water')return 1
+ const slope=Math.abs(p.carve?.slope||p.motion?.slope||0)
+ return .35*(1-ease((slope-.024)/.065))
+}
 const yaxis=vec(0,1,0),v=vec(0,0,0),d=vec(0,0,0),knee=vec(0,0,0)
 function pivot(parent,x=0,y=0,z=0){
  const b=new T.Bone();b.position.set(x,y,z);parent.add(b);return b
@@ -264,7 +271,7 @@ export function hero(scene){
    blade.pivot.quaternion.setFromUnitVectors(yaxis,vec(sin(az)*cos(el),sin(el),cos(az)*cos(el)))
    blade.gleam.material.opacity=.15+.11*sin(t*5)
    shadow.position.set(p.x,base+.025,p.z)
-   shadow.material.opacity=.71/(1+Math.max(0,y-base)*1.22)
+   shadow.material.opacity=.71*shadowScale(p,m.surface)/(1+Math.max(0,y-base)*1.22)
    shadow.scale.set(1.87,1,1.39);shadow.renderOrder=-15
  }
  function update(g,t,dt){
@@ -273,6 +280,7 @@ export function hero(scene){
     cloak.rotation.x=.42+.67*sat((p.carve?.speed||moving)/10)+.08*sin(t*6)
     cloak.rotation.z=.08*cos(t*4)+turn*.17
     if(p.carve){
+      arms[0].hand.scale.setScalar(1)
       locomotion(null)
       const q=p.carve,e=q.edge,air=sat(q.air),speed=sat(q.speed/13),grab=sat(q.grab||0),bend=.075*speed+.108*q.charge+.09*q.tuck+.122*q.land+.06*air
       // Local +X follows the board nose. Sweep out past the leading shoulder.
@@ -309,7 +317,7 @@ export function hero(scene){
        tail[i].rotation.set(i?.04*flap:.14,i?.064*cos(t*5-i*.4):.75+e*.31,0)
        scarf[i].rotation.set(i?.067*flap:-.36+.46*speed,i?.043*cos(t*7-i*.64):.87+e*.24,.075*flap)
       }
-      shadow.position.set(p.x,g.height(p)-.06,p.z);shadow.rotation.z=q.slope;shadow.scale.set(2.2,1,1.3);shadow.material.opacity=.58-.34*air
+      shadow.position.set(p.x,g.height(p)-.06,p.z);shadow.rotation.z=q.slope;shadow.scale.set(2.2,1,1.3);shadow.material.opacity=(.58-.34*air)*shadowScale(p,q.surface)
       secondary({p,t,dt,yaw:p.face,turn:q.edge,moving:q.speed,windX:g.windX,windZ:g.windZ})
       trace(blade,t,slash>.15&&slash<.73,false)
       prevUser=null;return
@@ -333,25 +341,34 @@ export function hero(scene){
     const prep=m&&!dash?ease(contact*1.75)*(1-ease((contact-.61)*2.42)):0
     const strike=m&&!dash?ease((contact-.47)*1.92)*(1-ease((m.age-m.hit-.042)/(m.duration-m.hit-.042))):0
     const swoop=dash?sin(PI*sat(u)):0
-    const flinch=sat(p.flash/.13),fin=melee&&m.combo===2,sign=melee&&m.combo===1?-1:1
-    const pose=sample(m,dt,moving,turn,p.flash),mix=pose.weight
+    const flinch=sat(p.flash/.13),fin=melee&&(m.move?['heavy','execute','whirl'].includes(m.move):m.combo===2),sign=melee&&m.combo===1?-1:1
+    // Keep the legacy sampler warm, but never index its three baked cuts
+    // with the new combo indices. Its spring still drives the scarf and tail.
+    const combat=heroPose64(p)
+    const base=sample(combat||m?.move?null:m,dt,moving,turn,combat?0:p.flash)
+    const pose=combat||base,mix=pose.weight
+    if(combat)pose.lag+=base.lag
+    const fist=pose.fist||0
+    arms[0].hand.scale.set(1+.32*fist,1+.22*fist,1-.19*fist)
     const active=!attack&&!p.fallen&&!p.roll&&!p.down&&mix<.02&&p.motion
     const frame=locomotion(active,dt,phase,velYaw-yaw,run)
     if(frame){
       if(frame.reaching)yaw=p.face
       animateMovement(g,t,dt,frame)
     }else{
-    const thrust=melee&&blade.style==='rime'&&!fin&&!m.heavy?strike:0
-    const sweep=melee&&blade.style==='ember'&&!fin&&!m.heavy?mix:0
+    const thrust=!combat&&melee&&blade.style==='rime'&&!fin&&!m.heavy?strike:0
+    const sweep=!combat&&melee&&blade.style==='ember'&&!fin&&!m.heavy?mix:0
     const twist=pose[3]+.3*sweep*sign*sin((u-.25)*PI)
     const rollCurl=p.roll?sin(PI*p.roll/.39):0
     const centerY=pose[0]-.19*rollCurl+.073*run*(pulse+.66)+breath*.014-.16*swoop-stop*.14-.31*sit-.065*push
-    root.position.set(p.x,g.height(p)+p.air,p.z)
-    root.rotation.y=yaw;if(p.roll){let u=1-p.roll/.39;root.rotation.x=PI*2*ease(u);root.rotation.z=.36*sin(PI*u);root.position.y+=.91*(1-cos(root.rotation.x))}else if(p.down){root.rotation.x=-1.37*sat(p.down*5);root.position.y+=.28*sat(p.down*5)}
+    const heading=yaw+(pose.spin||0)
+    root.position.set(p.x,g.height(p)+p.air+(pose.lift||0),p.z)
+    root.rotation.y=heading;if(p.roll){let u=1-p.roll/.39;root.rotation.x=PI*2*ease(u);root.rotation.z=.36*sin(PI*u);root.position.y+=.91*(1-cos(root.rotation.x))}else if(p.down){root.rotation.x=-1.37*sat(p.down*5);root.position.y+=.28*sat(p.down*5)}
     root.scale.setScalar(.95)
     body.position.set(.035*run*motion+pose[19],centerY,.082*run+pose[1])
     body.rotation.set(pose[2]+.226*run+.62*swoop-.11*flinch+(wade?.17:0),twist-.165*motion*run,.072*motion*run-.255*turn-.23*swoop+pose[4],'YXZ')
     head.rotation.set(-.217+.038*breath-.184*run-.58*pose[2]-.28*swoop,-twist*.65+.088*sin(t*1.6)*(1-run)+turn*.29,.04*sin(t*2.21)+.14*turn+.09*flinch)
+    head.rotation.x+=pose.gaze||0
     if(p.fallen){
       body.rotation.x+=-.62*sit-.33*flail+.68*push
       body.rotation.z+=footing.side*(.24*flail+.09*sit)
@@ -359,7 +376,7 @@ export function hero(scene){
     }
     // Sample each planted sole in world space before solving its knee.
     const ground=footing?.height&&!p.air&&!wade?footing.height:null
-    const floor=ground?ground(p.x,p.z):0,cy=cos(yaw),sy=sin(yaw)
+    const floor=ground?ground(p.x,p.z):0,cy=cos(heading),sy=sin(heading)
     const blink=Math.max(0,1-Math.abs((t+1.13)%3.11-1.56)*16)
     for(let i=0;i<2;i++){
         const s=i?1:-1
@@ -408,7 +425,7 @@ export function hero(scene){
     el+=.29*flail
     blade.pivot.quaternion.setFromUnitVectors(yaxis,vec(sin(az)*cos(el),sin(el),cos(az)*cos(el)))
     blade.gleam.material.opacity=.52+(m?.charging?m.charge*.7:0)+strike*.91+.17*sin(t*5.1)
-    shadow.position.set(p.x,(g.ground?.(p)??g.height(p))+.025,p.z);shadow.material.opacity=.71-.21*swoop
+    shadow.position.set(p.x,(g.ground?.(p)??g.height(p))+.025,p.z);shadow.material.opacity=(.71-.21*swoop)*shadowScale(p,surface)
     shadow.scale.set(1.87,1,1.39);shadow.renderOrder=-15
     }
     for(let i=0;i<11;i++){
@@ -417,7 +434,8 @@ export function hero(scene){
         scarf[i].rotation.set(i?.076*flow:.106-.515*(1-run)+.11*flow-.16*strike,i?.054*cos(t*5.86-i*.72):-.72-turn*.51+pose.lag*.93,.118*flow)
     }
     secondary({p,t,dt,yaw,turn,moving,windX:g.windX,windZ:g.windZ})
-    trace(blade,t,melee&&!m.charging&&m.age>m.hit-.075&&m.age<m.hit+.109,fin)
+    const spinning=!!pose.spin,cut=melee||k==='u'||k==='f'
+    trace(blade,t,cut&&!m.charging&&m.age>(spinning?.15*m.hit:m.hit-.075)&&m.age<m.hit+(spinning?.22:.109),fin||k==='f')
     return {phase,run,foot:legs[cos(phase)>0?0:1].paw}
  }
  return {root,update,blade,body,head,legs,arms,equip}

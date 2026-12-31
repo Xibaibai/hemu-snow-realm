@@ -100,7 +100,7 @@ function unleash(k){
   e.core=new T.Mesh(new T.IcosahedronGeometry(1,k==='i'?1:3),shell)
   e.core.userData.dispose=true;root.add(e.core)
  }
- mantle58(e);elements.push(e);if(!showcase)weatherSpell(e);chime(k==='i'?'heavy':k)
+ mantle58(e);elements.push(e);if(simReady&&!showcase)weatherSpell(e);chime(k==='i'?'heavy':k)
 }
 const sprite38=new T.Object3D(),color38=new T.Color()
 function bit38(e,x,y,z,s,c,a,h=s){

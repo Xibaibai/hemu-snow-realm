@@ -12,6 +12,7 @@ function ring34(parent,r,color,opacity=.84,w=.08){
  m.rotation.x=-A;m.position.y=.11;parent.add(m);return m
 }
 function beginDuel(zone=battle?.zone??2){
+ clearDefense64()
  const retry=battle?.entry
  hits.clear();outsideStop=0;kick.age=1;clearWaves();if(battle)leaveDuel()
  if(retry&&!practice){
@@ -46,7 +47,7 @@ function beginDuel(zone=battle?.zone??2){
  if(battle.open)placeEncounter63(battle)
  if(practice){
   battle.timer=4;zoom=24;pitch=.59;relocate(0,-65.8);p.face=PI
-  battle.text=isTouch?'按住重击，蓄满松开':'按住 J 三连斩 · 按住 L 蓄力，松开破防'
+  battle.text=isTouch?'按住重击，蓄满松开':'J 六连斩 · Q 格挡 · 长按 L 破防'
   battle.until=now+3.5
  }
  $('duel').hidden=false;$('result').hidden=true;document.body.classList.add('dueling')
@@ -55,6 +56,7 @@ function discard(o){
  scene.remove(o);o.traverse(m=>{if(m.material)release39(m.material);if(m.userData.dispose)m.geometry.dispose()})
 }
 function leaveDuel(){
+ clearDefense64()
  const g=battle,entry=g.entry
  cancelCharge()
  hits.clear();kick.age=1
@@ -74,15 +76,22 @@ function leaveDuel(){
 function say34(text,duration=.8){battle.text=text;battle.until=now+duration}
 function combatKey(k){
  let g=battle
- if(k==='h'||k==='e'&&(g.end||!g.open&&p.z>-58)){if(practice){location.hash='home';location.reload();return}leaveDuel();toast('已离开战斗');return}
+ if(k==='h'||k==='e'&&(g.end||!g.open&&p.z>-58&&!canExecute64(g,D(g.b.x,g.b.z)))){if(practice){location.hash='home';location.reload();return}leaveDuel();toast('已离开战斗');return}
  if(k==='escape'&&!g.end){
- cancelCharge();g.pause=!g.pause;keys.clear();$('result').hidden=!g.pause;$('result').innerHTML='<b>暂停</b><br>Esc 继续　Y 重试　H 撤离';return}
+ cancelCharge();p.block64=false;g.pause=!g.pause;keys.clear();$('result').hidden=!g.pause;$('result').innerHTML='<b>暂停</b><br>Esc 继续　Y 重试　H 撤离';return}
  if(g.pause||g.end)return
  if(g.open&&villageRide60){combatRideKeys63(k);return}
- if(k==='b'&&g.open&&!p.down&&!p.roll&&!p.air&&!p.action){toggleBoard60();return}
+ if(k==='q'){defend64(g);return}
+ if(k==='e'){execute64(g);return}
+ if(k==='b'&&g.open&&!p.down&&!p.roll&&!p.air&&!p.action){keys.delete('q');p.block64=false;toggleBoard60();return}
  if('wasd'.includes(k)||k==='shift'){keys.add(k);return}
- if(p.down||p.roll)return
+ if(p.down||p.roll){
+  if(p.roll&&p.roll<.18&&k==='j')g.queue='j'
+  return
+ }
+ if(p.block64&&keys.has('q')&&k!==' ')return
  if(k===' '&&!p.air&&!(g.cd[k]>now)){
+ keys.delete('q');p.block64=false;g.evaded64=false;g.counterUntil64=now+.84
  g.cd[k]=now+1.12;p.roll=.39;chime('u');g.inv=now+.39;p.action=null;g.queue=''
  let x=+keys.has('d')-keys.has('a'),z=+keys.has('s')-keys.has('w')
  g.dir=x||z?atan2(x,z)+(g.open?angle:0):p.face+PI;p.face=g.dir;return}
@@ -99,13 +108,8 @@ function combatKey(k){
  if(!target)return
  if(!heavy&&k!=='j'&&g.b.hp>0)target=g.b
  p.face=atan2(target.x-p.x,target.z-p.z)
- if(heavy){g.combo=2;g.last=-2;p.action=swordAction(2,true);return}
- if(k==='j'){
- g.combo=now-g.last<.86?(g.combo+1)%3:0;g.last=now
- let d=D(target.x,target.z),reach=target===g.b?3.12:1.9
- g.advance=d<3.65?min(.75,max(0,d-reach)):0
- }else g.cd[k]=now+skill34[k][1]
- if(k==='j'){p.action={...swordAction(g.combo),advance:g.advance};swingSound();return}
+ if(heavy||k==='j'){startCut64(g,target,heavy);return}
+ g.cd[k]=now+skill34[k][1]
  p.action={advance:0,k,age:0,hit:.259,duration:.59,combo:0,cast:false}
  chime(k);if(!window.capture){let a=new Audio(audio[k]||audio.t);a.volume=.28;a.play().catch(()=>{})}
 }
@@ -123,16 +127,26 @@ function strikeEnemy(b,d,stun=0,sword=false){
  if(!b.hp&&!large){g.hp=min(100,g.hp+8);say34(speciesName60(g.zone,b.index)+'消散 · 回复 8')}
 }
 function hurt(n,a,strong=false){
- let g=battle;if(g.inv>now||g.end)return
+ let g=battle;if(g.end)return false
+ const source=a===g.b?(g.phase==='dive'?g.diveStart:g.attack64):null
+ const from=incomingAngle64(p,a,source)
+ const response=incoming64(g,a,from)
+ if(response==='block'){
+  const loss=max(1,Math.round(n*gearStats().defense*.2))
+  g.hp=max(0,g.hp-loss);g.inv=now+.38;g.freeze=.042
+  burst(p.x,p.z,0x88e4ff,1.15);say34('格挡  −'+loss,.48);chime('hit')
+ }
+ if(response!=='hurt')return false
+ p.block64=false;keys.delete('q');g.last=-2
  n=max(1,Math.round(n*gearStats().defense*[.77,.9,1,1.12][g.zone]))
- punch(p,min(n,g.hp),strong?2:1,atan2(p.x-a.x,p.z-a.z),true,strong?.09:.05);g.hp=max(0,g.hp-n);p.flash=.13;g.inv=now+.83;g.queue='';p.action=null
+ punch(p,min(n,g.hp),strong?2:1,from+PI,true,strong?.09:.05);g.hp=max(0,g.hp-n);p.flash=.13;g.inv=now+.83;g.queue='';p.action=null
  if(villageRide60){
   const q=villageRide60;q.speed*=.55;q.vx*=.55;q.vz*=.55;q.charge=q.slash=0
-  say34('受击减速  −'+n,.6);return
+  say34('受击减速  −'+n,.6);return true
  }
- let t=atan2(p.x-a.x,p.z-a.z);g.kx=sin(t)*13;g.kz=cos(t)*13
+ let t=from+PI;g.kx=sin(t)*13;g.kz=cos(t)*13
  if(strong){p.vy=5;p.air=.01;p.down=.85}
- say34('受击  −'+n,.52)
+ say34('受击  −'+n,.52);return true
 }
 function effect(x,z,duration,fn){
  let o=group(scene,x,battle.open?floorAt(x,z):0,z);battle.fx.push({o,duration,fn,age:0});return o
@@ -154,6 +168,7 @@ function impact(k){
 }
 function phase34(phase,t){
  let g=battle;g.phase=phase;g.timer=t;g.b.wind=0
+ if(phase==='dazed')g.executed64=false
  if(g.warn){discard(g.warn);g.fx=g.fx.filter(a=>a.o!==g.warn);g.warn=null}
 }
 function telegraph(kind){
@@ -172,7 +187,7 @@ function telegraph(kind){
 }
 function finish34(win){
  cancelCharge()
- let g=battle;restoreWeather();g.end=true;p.action=null;g.queue='';keys.clear()
+ let g=battle;restoreWeather();g.end=true;clearDefense64();p.action=null;g.queue='';keys.clear()
  let title=win?'试剑完成':'倒在霜林',detail=win?g.t.toFixed(1)+' 秒':'等红线锁定，横向翻滚躲开冲撞'
  if(win&&!practice){
   const first=!progress.bossWins[g.zone]
@@ -214,7 +229,7 @@ function fight(dt){
  stageTick(g,dt)
  let d=D(b.x,b.z),dir=atan2(p.x-b.x,p.z-b.z),speed=(g.rage?5.2:3.4)*[1.25,.74,1,1.1][g.zone]
  b.vx=b.vz=0
- if(g.open&&g.zone===3){dragonStep63(g,dt)}
+ if(g.open)bossStep64(g,dt)
  else if(g.phase==='special'){resolveSpecial60(g)}else if(g.phase==='leap'){slamTick(g)}else if(g.phase==='hunt'){
  b.face=dir
  if(b.stun)g.timer+=dt
@@ -223,8 +238,7 @@ function fight(dt){
  if(g.zone!==2&&idx%2===0)startSpecial60(g)
  else if(g.zone===2&&g.rage&&idx%2===0)startSlam(g)
  else{let kind=g.stage>1&&idx%3===1?'rush':idx%3===2?'quake':d<4.1?'sweep':'rush';g.repeat=g.stage>1&&kind==='rush';telegraph(kind)}
- }else if(g.open)huntBoss63(g,dt)
- else if(d>3&&g.n>0){
+ }else if(d>3&&g.n>0){
  b.vx=sin(dir)*speed;b.vz=cos(dir)*speed;b.x+=dt*b.vx;b.z+=dt*b.vz}
  }else if(['rush','sweep','quake'].includes(g.phase)){
  b.wind=min(.78,max(.001,g.timer))
@@ -249,6 +263,7 @@ function fight(dt){
  else b.recoil=null
  limitRing(b,9)
  for(let a of animals)if(a.hp){if(g.open)minion63(g,a,dt);else minion60(g,a,dt)}
+ stagger64(g)
  if(!g.hp)finish34(false)
 }
 function paintDuel(dt){
@@ -258,15 +273,19 @@ function paintDuel(dt){
  b.model.update(b,{...state,rings:[]},now,dt)
  if(g.uiAt>now&&!g.end&&g.uiHp===g.hp&&g.uiBoss===b.hp)return
  g.uiAt=now+.073;g.uiHp=g.hp;g.uiBoss=b.hp
- let msg={leap:'跃击 · 进入青色安全圈',rush:'冲撞锁定 · 横向翻滚',charge:'冲撞',sweep:'爪击 · 躲开红圈',quake:'冰震 · K 跳跃或翻滚',dazed:'撞岩眩晕 · 伤害提高 55%'}
+ let msg={leap:'跃击 · 进入青色安全圈',rush:'冲撞锁定 · 横向翻滚',charge:'冲撞',sweep:'爪击 · 躲开红圈',quake:'冰震 · K 跳跃或翻滚',dazed:'失衡 · 伤害提高 55%'}
  msg.special=specialHints60[g.zone]
  $('bossbar').innerHTML='<b>'+bossNames60[g.zone]+'</b>　'+(g.open?Math.round(D(b.x,b.z))+' m　':'')+b.hp+' / '+g.maxHP+' · '+['','试探','冰封','风暴'][g.stage]+bar34(b.hp/g.maxHP,g.rage?'#ff4848':'#57ddef')
- const hint=g.dragonHint|| (msg[g.phase]?msg[g.phase]+'　'+max(0,g.timer).toFixed(1)+'s':now<g.until?g.text:b.stun?'失衡':g.guard>=3?'格挡 · 蓄力重击或魔法破防':onIce(p)?'冰面 · 惯性增加':'')
- $('tip34').textContent=g.end?'':(now<g.reactionEnd?g.reaction+'　':'')+hint
+ const hint=(g.hint64?g.hint64+(g.warn?'　'+max(0,g.timer).toFixed(1)+'s':''):'')||g.dragonHint|| (msg[g.phase]?msg[g.phase]+'　'+max(0,g.timer).toFixed(1)+'s':now<g.until?g.text:b.stun?'失衡':g.guard>=6?'格挡 · 蓄力重击或魔法破防':onIce(p)?'冰面 · 惯性增加':'')
+ const cue=actionStatus64(g)
+ $('tip34').textContent=g.end?'':(now<g.reactionEnd?g.reaction+'　':'')+(hint===cue?'':hint)
+ $('action64').hidden=!cue
+ $('action64').textContent=cue
+ $('action64').classList.toggle('ready',!!cue&&cue.includes('处决'))
  if(villageRide60){
   $('belt').innerHTML='生命 '+g.hp+' / 100　'+(isTouch?'技能可撤离':'J 挥剑　R F T U I O 魔法　空格 蓄力跳　B 下板　H 撤离')+bar34(g.hp/100,'#53e1b4')
   return
  }
- $('belt').innerHTML=isTouch?'生命 '+g.hp+' / 100'+bar34(g.hp/100,'#53e1b4'):'生命 '+g.hp+' / 100　　J 三连斩　L 蓄力破防　空格 翻滚 '+(g.cd[' ']>now?(g.cd[' ']-now).toFixed(1):'')+'　K 跳跃　'+(g.open?'B 滑雪　':'')+'Esc 暂停　H 撤离'+(progress.cup?'　G 奶茶':'')+bar34(g.hp/100,'#53e1b4')+Object.entries(skill34).map(([k,[n]])=>'<span class="'+(g.cd[k]>now?'cd':'')+'">'+k.toUpperCase()+' '+(g.cd[k]>now?(g.cd[k]-now).toFixed(1)+'s':n)+'</span>').join('')
+ $('belt').innerHTML=isTouch?'生命 '+g.hp+' / 100'+bar34(g.hp/100,'#53e1b4'):'生命 '+g.hp+' / 100　　J 六连斩　L 重击　Q 格挡　E 处决　空格 翻滚 '+(g.cd[' ']>now?(g.cd[' ']-now).toFixed(1):'')+'　K 跳跃　'+(g.open?'B 滑雪　':'')+'Esc 暂停　H 撤离'+(progress.cup?'　G 奶茶':'')+bar34(g.hp/100,'#53e1b4')+Object.entries(skill34).map(([k,[n]])=>'<span class="'+(g.cd[k]>now?'cd':'')+'">'+k.toUpperCase()+' '+(g.cd[k]>now?(g.cd[k]-now).toFixed(1)+'s':n)+'</span>').join('')
 }
 function bar34(f,c){return '<i><u style="width:'+100*f+'%;background:'+c+'"></u></i>'}

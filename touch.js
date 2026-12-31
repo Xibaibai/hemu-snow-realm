@@ -96,7 +96,7 @@ export function initTouch({canvas,keys,press,rotate,pinch,aim,cancelCharge}){
   let extra=[...abilities,['p','足迹'],['q','换线']]
   if(next==='air')primary=[['e','抓取'],[' ','高跳']]
   if(next==='hang')primary=[['x','松手'],['e','攀上'],[' ','蹬离']]
-  if(fight){primary=[['menu','技能'],[' ','翻滚'],['l','重击'],['j','剑击'],['escape','暂停']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
+  if(fight){primary=[['menu','技能'],[' ','翻滚'],['l','重击'],['j','剑击'],['escape','暂停'],['q','格挡'],['e','处决']];extra=[...abilities,['k','跳跃'],['g','奶茶'],['h','撤离']]}
   if(fight&&document.body.classList.contains('open63'))extra.push(['b','滑雪'])
   if(next==='end')primary=[['y','再战'],['e','离开']]
   if(next==='pause')primary=[['y','重试'],['escape','继续']]

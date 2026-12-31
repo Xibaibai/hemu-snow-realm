@@ -1,9 +1,17 @@
 import {vec,group,Form,stain,glow,frost} from './art.js'
 import {sin,cos,clamp,PI,hypot} from './world.js'
+import {bossRig64} from './beast-poses64.js'
 const gold=0xffbd60
+function contactShade64(shade,a,g,y,opacity){
+ const ice=g.surface?.(a)==='ice'
+ const steep=!ice&&(Math.abs(g.height({x:a.x+.55,z:a.z})-y)>.11||
+   Math.abs(g.height({x:a.x,z:a.z+.55})-y)>.11)
+ shade.visible=!steep
+ shade.material.opacity=opacity*(ice?1:.25)
+}
 export function wolf(parent,boss=false,kind='wolf'){
  const root=group(parent),body=group(root),head=group(body,0,.86,.57)
- const b=new Form(),h=new Form(),gl=new Form(),legs=[]
+ const b=new Form(),h=new Form(),gl=new Form(),legs=[],paws=[]
  const moon=kind==='moon',fox=kind==='fox'
  const coat=moon?0x2b214e:fox?0xe4ecff:boss?0xa2d2ea:0x344e80,pale=moon?0xbda2e5:boss?0xfff7ef:0xd1edff,dark=boss?0x291431:0x20253e,crystal=moon?0xffdb8c:fox?0xe07746:boss?0x8cffff:0x56bdf8
  b.rock(0,.647,-.052,.396,.411,.835,coat,0,1)
@@ -21,7 +29,15 @@ export function wolf(parent,boss=false,kind='wolf'){
    
    for(const z of [-.5,.465]){
      const leg=group(body,s*.22,.539,z)
-     new Form().rock(0,-.058,0,.169,.314,.174,coat,0,1).cone(0,-.301,.026,.089,.34,dark,6,1.5).rock(0,-.441,.105,.137,.115,.207,pale).mesh(leg)
+     const thigh=new Form().rock(0,-.058,0,.169,.314,.174,coat,0,1)
+     if(boss){
+       thigh.mesh(leg)
+       const paw=group(leg,0,-.24,0)
+       const foot=new Form().cone(0,-.061,.026,.089,.34,dark,6,1.5).rock(0,-.201,.105,.137,.115,.207,pale)
+       for(let i=-1;i<=1;i++)foot.stick([i*.069,-.19,.21],[i*.084,-.274,.419-.04*Math.abs(i)],.046,crystal,.05)
+       foot.mesh(paw)
+       paws.push(paw)
+     }else thigh.cone(0,-.301,.026,.089,.34,dark,6,1.5).rock(0,-.441,.105,.137,.115,.207,pale).mesh(leg)
      legs.push(leg)
    }
  }
@@ -31,8 +47,14 @@ export function wolf(parent,boss=false,kind='wolf'){
  h.cone(0,.221,.256,.074,.29,crystal,4,.015,[-.43,0,PI])
  h.mesh(head);gl.mesh(head,'glow');b.mesh(body)
  const tail=group(body,0,.716,-.644)
- new Form().stick([0,0,0],[0,.15,-.501],.144,coat,1.41).stick([0,.15,-.494],[0,.439,-.872],.207,pale,.077).mesh(tail)
-const jaw=group(head,0,-.136,.175)
+ const fur=new Form().stick([0,0,0],[0,.15,-.501],.144,coat,1.41)
+ const tip=boss?group(tail,0,.15,-.494):null
+ if(boss){
+   fur.mesh(tail)
+   new Form().stick([0,0,0],[0,.289,-.378],.207,pale,.077)
+    .stick([0,.13,-.19],[0,.33,-.61],.131,crystal,.02).mesh(tip)
+ }else fur.stick([0,.15,-.494],[0,.439,-.872],.207,pale,.077).mesh(tail)
+ const jaw=group(head,0,-.136,.175)
  new Form().oval(0,-.019,.155,.167,.073,.207,dark).oval(0,-.069,.149,.165,.059,.196,pale).mesh(jaw)
  if(fox){
    head.scale.set(1.04,1.15,1.28)
@@ -88,16 +110,18 @@ const jaw=group(head,0,-.136,.175)
    band.mesh(body)
    for(const leg of legs)new Form().cone(0,-.276,0,.132,.071,gold,9,1.09).mesh(leg)
  }
+ const rig=boss?bossRig64(moon?0:2,{body,head,jaw,legs,paws,tail,tip}):null
  const shade=stain(root,0x17244d,2.59,.77)
  shade.renderOrder=-14
  let yaw=0,run=0,last=null,phase=0,pitch=0
  return {root,update(a,g,t,dt){
    if(a!==last){last=a;yaw=a.face;phase=run=pitch=0}
+   rig?.reset()
    const size=fox?.91:boss?2.57:1.073
    const life=a.hp?1:clamp(a.dead/.43,0,1)
    const speed=hypot(a.vx,a.vz)
-   const leap=a.leap/.26,stalk=a.wind?1-a.wind/(boss?.78:.63):0
-   const hit=a.flash/.13,brace=a.wind?Math.min(1,stalk*5):0,fall=1-life
+   const leap=a.leap/.26,stalk=a.wind&&!a.move64?1-a.wind/(boss?.78:.63):0
+   const hit=a.flash/.13,brace=a.wind&&!a.move64?Math.min(1,stalk*5):0,fall=1-life
    const charge=boss&&g.rings?Math.max(0,...g.rings.map(q=>sin(PI*q.time/1.21))):0
    const hurt=a.ram?clamp(a.ram*3.8,0,1):0
    run+=((a.stun||a.wind||a.leap?0:clamp(speed/2.4,0,1))-run)*(1-Math.exp(-dt*19))
@@ -118,7 +142,9 @@ const jaw=group(head,0,-.136,.175)
      l.rotation.x=run*.744*gait+(front?-1:1)*(.37*brace+1.069*pitch-.113*hurt)
      l.position.y=.539+run*.085*Math.max(0,cos(phase+(i===1||i===2?PI:0)))
    })
-   shade.position.y=.033;shade.material.opacity=.67/(1+a.air*1.83)
+   rig?.apply(a)
+   shade.position.y=.033
+   contactShade64(shade,a,g,root.position.y,.67/(1+a.air*1.83))
  }}
 }
 
@@ -222,19 +248,26 @@ function glacialMammoth(body){
  }
  b.mesh(body);h.mesh(ears)
  const trunk=group(ears,0,.03,.371)
+ const tip=group(trunk,0,-.563,.153)
  new Form().stick([0,0,0],[0,-.573,.153],.136,azure,.69)
-   .stick([0,-.563,.153],[0,-.636,.385],.101,glacier,.78)
-   .stick([0,-.636,.385],[0,-.533,.49],.083,glacier,1).mesh(trunk)
- return (t,run,phase,brace)=>{
+   .cone(0,-.47,.125,.114,.058,gold,10,1).mesh(trunk)
+ new Form().stick([0,0,0],[0,-.073,.232],.101,glacier,.78)
+   .stick([0,-.073,.232],[0,.03,.337],.083,glacier,1)
+   .rock(0,.03,.337,.083,.05,.08,iceLight).mesh(tip)
+ const rig=bossRig64(1,{body,head:ears,legs,trunk,tip})
+ return (t,run,phase,brace,a)=>{
+   rig.reset()
    ears.rotation.x=.083*sin(2*t)-.38*brace
    trunk.rotation.x=.16*sin(t*2.8)-brace*.88
    trunk.rotation.z=.14*cos(t*3)
    legs.forEach((o,i)=>o.rotation.x=run*.39*sin(phase+(i===1||i===2?PI:0)))
+   rig.apply(a)
  }
 }
 
 function flyingBeast(body,eagle,boss){
- let jaw,throat
+ let jaw,throat,tip
+ const legs=[],paws=[]
  const skin=eagle?0x36446f:boss?0x303366:0x107081,accent=eagle?gold:boss?0x85fff0:0x78cfff
  const chest=new Form(),wings=[],tail=group(body,0,.73,-.384),head=group(body,0,1,.388)
  const h=new Form(),fan=new Form()
@@ -265,8 +298,16 @@ function flyingBeast(body,eagle,boss){
      }
    }
    fan.stick([0,0,0],[0,-.168,-.72],.177,skin,.61)
-   fan.stick([0,-.168,-.72],[0,.034,-1.32],.122,skin,.11)
-   fan.rock(0,-.024,-1.24,.089,.21,.24,accent)
+   if(boss){
+     tip=group(tail,0,-.168,-.72)
+     const blade=new Form().stick([0,0,0],[0,.202,-.6],.122,skin,.11)
+     blade.rock(0,.144,-.52,.089,.21,.24,accent)
+     for(const s of [-1,1])blade.stick([0,.142,-.51],[s*.22,.19,-.92],.091,frost,.02)
+     blade.mesh(tip)
+   }else{
+     fan.stick([0,-.168,-.72],[0,.034,-1.32],.122,skin,.11)
+     fan.rock(0,-.024,-1.24,.089,.21,.24,accent)
+   }
    for(let k=0;k<5;k++)chest.stick([0,1.087,.221-k*.159],[0,1.455-k*.065,-k*.19],.14,accent,.013,5)
  }
  for(const s of [-1,1]){
@@ -277,8 +318,20 @@ function flyingBeast(body,eagle,boss){
    }
    h.rock(s*.163,.102,.292,.094,.058,.051,ink)
    h.rock(s*.16,.1,.328,.067,.033,.034,accent)
-   chest.stick([s*.128,.7,.056],[s*.203,.343,.031],.105,skin,.56)
-   for(let k=-1;k<=1;k++)chest.stick([s*.204,.361,.031],[s*.213+.054*k,.277,.216],.037,gold,.031)
+   if(boss){
+     for(const z of [-.276,.296]){
+       const leg=group(body,s*.18,.758,z),paw=group(leg,s*.114,-.34,.024)
+       new Form().rock(s*.049,-.099,0,.148,.18,.145,skin)
+         .stick([0,0,0],[s*.114,-.34,.024],.129,skin,.65).mesh(leg)
+       const talons=new Form().rock(0,-.045,.061,.122,.092,.133,accent)
+       for(let k=-1;k<=1;k++)talons.stick([.074*k,-.044,.094],[.12*k,-.176,.31],.049,frost,.024)
+       talons.mesh(paw)
+       legs.push(leg);paws.push(paw)
+     }
+   }else{
+     chest.stick([s*.128,.7,.056],[s*.203,.343,.031],.105,skin,.56)
+     for(let k=-1;k<=1;k++)chest.stick([s*.204,.361,.031],[s*.213+.054*k,.277,.216],.037,gold,.031)
+   }
    const wing=group(body,s*.216,.915,.063),w=new Form()
    w.stick([0,0,0],[s*.705,.27,.21],.105,skin,.74)
    w.stick([s*.705,.27,.21],[s*1.5,.36,-.133],.077,skin,.155)
@@ -293,8 +346,10 @@ function flyingBeast(body,eagle,boss){
  }
  chest.mesh(body);fan.mesh(tail);h.mesh(head)
  glow(head,0,.114,.35,.64,accent,.64)
+ const rig=boss?bossRig64(3,{body,head,jaw,throat,tail,tip,wings,legs,paws}):null
  return (t,run,phase,brace,a)=>{
    if(boss){
+     rig.reset()
      const pose=a.flight,ground=pose==='dazed',dive=pose==='dive',breath=pose==='breath'
      jaw.rotation.x=breath?.62:pose==='frostAim'?.17+.3*brace:.035
      throat.material.opacity=breath?.94:pose==='frostAim'?.25+.68*brace:0
@@ -311,6 +366,7 @@ function flyingBeast(body,eagle,boss){
        head.rotation.x=breath?.62:pose==='frostAim'?.18+.34*brace:ground?.47:.11
        tail.rotation.y=(orbit?.48:.2)*sin(t*3.8)
        tail.rotation.x=ground?.06:dive?.31:-.18+.15*flap
+       rig.apply(a)
        return
      }
      for(const wing of wings)wing.rotation.x=wing.rotation.y=0
@@ -321,6 +377,7 @@ function flyingBeast(body,eagle,boss){
    head.rotation.x=.15+.085*sin(t*3)-brace*.195
    tail.rotation.y=.226*sin(t*3.8)
    tail.rotation.x=.14*cos(flap)
+   rig?.apply(a)
  }
 }
 
@@ -338,7 +395,7 @@ export function makeAnimal60(parent,zone,index){
  return {root,update(a,g,t,dt){
    if(last!==a){last=a;yaw=a.face;phase=0}
    const speed=hypot(a.vx,a.vz),run=a.stun?0:clamp(speed/2.5,0,1)
-   const hit=clamp(a.flash/.13,0,1),brace=a.wind?clamp(1-a.wind/.78,0,1):0
+   const hit=clamp(a.flash/.13,0,1),brace=a.wind&&!a.move64?clamp(1-a.wind/.78,0,1):0
    const life=a.hp?1:clamp(a.dead/.43,0,1)
    phase+=Math.min(speed,5)*dt*4.1/size
    yaw+=Math.atan2(sin(a.face-yaw),cos(a.face-yaw))*(1-Math.exp(-dt*15))
@@ -347,7 +404,7 @@ export function makeAnimal60(parent,zone,index){
    root.scale.setScalar(size*Math.max(.001,Math.sqrt(life)))
    body.position.set(0,a.air/size+.03*sin(3*t+a.x)+run*.06*Math.abs(sin(phase))-.134*brace+.106*hit,0)
    body.rotation.set(.19*brace-.301*hit-.262*(a.ram||0),0,.13*hit+1.38*(1-life))
-   shade.material.opacity=.56/(1+1.78*a.air)
+   contactShade64(shade,a,g,root.position.y,.56/(1+1.78*a.air))
    animate(t+a.z*.017,run,phase,brace,a)
  }}
 }

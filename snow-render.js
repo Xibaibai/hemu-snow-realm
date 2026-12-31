@@ -1,10 +1,12 @@
+import {createContacts64,contactUniforms64,contactLight64,sparkle64} from './snow64.js'
+
 // Rolling 20 m window. Texels remain anchored to world coordinates while walking
 // so tiny imprints do not slide as the camera moves or the texture wraps.
 const size=160, perMetre=8, half=size/2, span=size/perMetre
 const encode=v=>Math.round(255*Math.min(1,Math.max(0,v)))
 const wrap=i=>(i%size+size)%size
 
-export function createSnowRenderer(T,world){
+export function createSnowRenderer(T,world,touch=false){
  const pixels=new Uint8Array(size*size*4)
  const texture=new T.DataTexture(pixels,size,size,T.RGBAFormat)
  texture.minFilter=texture.magFilter=T.LinearFilter
@@ -14,6 +16,7 @@ export function createSnowRenderer(T,world){
   snowCentre:{value:new T.Vector2()},
   regionalDepth:{value:.025}
  }
+ const contacts=createContacts64(T,uniforms)
  let lastX,lastZ,lastTime=-Infinity,lastHour=0,row=0,revision=-1
  function sampleRect(x0,z0,x1,z1){
   for(let j=z0;j<z1;j++){
@@ -81,7 +84,7 @@ export function createSnowRenderer(T,world){
   // Clone just the road material before adding the snow shader.
   const mat=kind==='road'?material.clone():material
   const original=material.onBeforeCompile,cache=material.customProgramCacheKey()
-  mat.customProgramCacheKey=()=>cache+'-snow-field-'+kind
+  mat.customProgramCacheKey=()=>cache+'-snow-field-'+kind+'-'+touch
   mat.onBeforeCompile=function(shader,renderer){
    original.call(this,shader,renderer)
    Object.assign(shader.uniforms,uniforms)
@@ -93,7 +96,9 @@ export function createSnowRenderer(T,world){
     float rise=clamp(snowLayer.r-.025,0.,.13);
     transformed.y+=groundMask*max(0.,rise-min(.035,rise)*snowLayer.a);
    `)
-   shader.fragmentShader=common+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+   // snowMat supplies the existing wind drift and grain noise on terrain.
+   const terrain=kind==='ground'&&shader.fragmentShader.includes('float driftNoise')
+   shader.fragmentShader=common+contactUniforms64+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
     vec4 field=snowAtWorld(snowLocation.xz);
     float bankMask=smoothstep(-.22,-.07,snowLocation.y);
@@ -109,23 +114,30 @@ export function createSnowRenderer(T,world){
     diffuseColor.rgb=mix(diffuseColor.rgb,powder,coverField*${kind==='ground'?'.34':'.96'}*(1.-.53*imprint));
     diffuseColor.rgb*=mix(vec3(1.),vec3(.54,.66,.78),wetFilm);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.32,.53,.72),glaze*.67);
-    diffuseColor.rgb*=1.-vec3(.32,.26,.19)*imprint;
+    float loose64=${kind==='ground'?'bankMask*smoothstep(.003,.021,field.r)':'coverField'}*(1.-imprint)*(1.-max(glaze,wetFilm));
+    float powderRim=4.*imprint*(1.-imprint);
+    diffuseColor.rgb*=1.-vec3(.39,.31,.21)*imprint+.042*powderRim;
     #ifdef STANDARD
      roughnessFactor=mix(roughnessFactor,.92,coverField);
      roughnessFactor=mix(roughnessFactor,.19,max(glaze,wetFilm)*.95);
     #endif
     // Fine tread is smaller than a terrain triangle. Reconstruct the
     // local height gradient in view space for light-reactive groove walls.
-    float groove=-.042*imprint;
+    float groove=-.052*imprint+.008*powderRim;
+    ${terrain?`groove+=loose64*(.068*(driftNoise-.5)+.006*grain+.009*clumps);`:''}
     vec3 dX=dFdx(-vViewPosition),dY=dFdy(-vViewPosition);
     vec3 axisX=cross(dY,normal),axisY=cross(normal,dX);
     float jac=dot(dX,axisX);
     vec3 grad=(axisX*dFdx(groove)+axisY*dFdy(groove))*sign(jac)/max(1e-8,abs(jac));
     normal=normalize(normal-grad*min(1.,.72/max(.001,length(grad))));
+   `).replace('#include <opaque_fragment>',`
+    ${sparkle64(touch)}
+    ${contactLight64}
+    #include <opaque_fragment>
    `)
   }
   mat.needsUpdate=true
   return mat
  }
- return {surface,update}
+ return {surface,update,contacts}
 }

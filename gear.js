@@ -1,6 +1,6 @@
 /* Equipment belongs to the existing adventure save. Catalog IDs are permanent. */
 const gear60 = {
- steel:  {slot:'weapon', name:'霜刃', text:'均衡的三连斩，蓄力击破格挡', color:'#98e6ff'},
+ steel:  {slot:'weapon', name:'霜刃', text:'均衡的六连斩，蓄力击破格挡', color:'#98e6ff'},
  rime:   {slot:'weapon', name:'凝霜细剑', text:'冰附魔 · 轻快突刺，攻速 +16%', price:12, color:'#65cfff'},
  ember:  {slot:'weapon', name:'熔金重剑', text:'火附魔 · 大幅横扫，剑伤 +32%，攻速 −10%', price:18, gems:2, color:'#ff995d'},
  hat:    {slot:'hat', name:'松雪绒帽', text:'受到伤害 −4%', price:6, color:'#fdad84'},

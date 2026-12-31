@@ -38,7 +38,11 @@ function combatCamera(dt){
  cam.position.y+=a*cos(63*t)
 }
 function bladeArc(combo){
- const heavy=p.action.heavy,vertical=combo===2,sign=combo===1?-1:1
+ const move=p.action.move,heavy=p.action.heavy||move==='execute'
+ const vertical=['heavy','leap','plunge'].includes(move)
+ const spin=['spin','air','whirl'].includes(move)&&!p.action.mounted
+ const thrust=['forward','thrust','execute'].includes(move)
+ const sign=combo===1||move==='retreat'?-1:1
  const o=effect(p.x,p.z,heavy?.245:.17,(u,dt,o)=>{
   o.children[0].material.opacity=(1-u)**2
   o.scale.setScalar(1+.18*u)
@@ -46,10 +50,12 @@ function bladeArc(combo){
  // Taper both ends of the slash. A thin bright cutting edge fades inward.
  const geo=new T.BufferGeometry(),positions=[],colors=[],indices=[]
  for(let i=0;i<=32;i++){
-  const t=i/32,a=(t-.54)*(vertical?1.74:2.56),f=sin(PI*t)
+  const t=i/32,a=(t-.5)*(spin?(move==='spin'?4.25:PI*2):vertical?1.74:2.56),f=sin(PI*t)
   for(let j=0;j<3;j++){
    const r=(heavy?2.65:2.27)-[.48,.068,0][j]*f
-   positions.push(vertical?.21+sin(a)*.41:sign*sin(a)*r,vertical?-sin(a)*r:sin(a)*sign*.51,cos(a)*r)
+   if(thrust)positions.push((j-1)*.15*f,.08*t,.55+3.32*t)
+   else if(spin)positions.push(sin(a)*r*(1+t*.29),.34*sin(a+.7),cos(a)*r*(1+t*.29))
+   else positions.push(vertical?.21+sin(a)*.41:sign*sin(a)*r,vertical?-sin(a)*r:sin(a)*sign*.51,cos(a)*r)
    const c=[0,.94,.23][j]*f
    colors.push(vertical?c:c*.35,vertical?c*.62:c*.95,vertical?c*.18:c)
    const k=i*3+j
@@ -58,7 +64,7 @@ function bladeArc(combo){
  }
  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.setIndex(indices)
- const m=mesh(o,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,1.22,0)
+ const m=mesh(o,geo,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}),0,1.22+p.air,0)
  m.userData.dispose=true;m.castShadow=false;o.rotation.y=p.face
 }
 function addIce(x,z,solid){
@@ -84,7 +90,7 @@ function stageTick(g,dt){
  let b=g.b
  if(now-g.lastSword>1.9)g.guard=0
  if(b.hp<=.7*g.maxHP&&g.stage===1){
- g.stage=2;g.n=1;g.spawn=0;g.hp=min(100,g.hp+18);say34('冰封 · 双冲撞　F 熔冰',2)
+ g.stage=2;g.n=1;g.spawn=0;g.hp=min(100,g.hp+18);say34('冰封 · 留意连招　F 熔冰',2)
  }
  if(g.stage===2&&now>g.spawn){
  g.spawn=now+17

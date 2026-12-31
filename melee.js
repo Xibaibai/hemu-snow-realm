@@ -28,13 +28,14 @@ function swordStrike(){
  let broke=false,blocked=false,landed=false
  for(const a of g?foes():animals){
   if(a.hp<=0||g?.open&&a===g.b&&a.air>1.6+max(p.air,villageRide60?.air||0))continue
+  if(m.move==='execute'&&a!==g?.b)continue
   const big=a===g?.b,dir=atan2(a.x-p.x,a.z-p.z)
-  const hit=swordContact(m,D(a.x,a.z),dir-p.face,big,big&&g.phase!=='dazed'&&g.guard>=3)
+  const hit=swordContact(m,D(a.x,a.z),dir-p.face,big,big&&g.phase!=='dazed'&&g.guard>=6)
   if(!hit)continue
-  const before=a.hp,wasGuarded=big&&g.guard>=3
+  const before=a.hp,wasGuarded=big&&g.phase!=='dazed'&&g.guard>=6
   if(g){
    const shatter=!hit.blocked&&a.chill>now
-   const enchant=!hit.blocked&&stats.element&&m.combo===2
+   const enchant=!hit.blocked&&stats.element&&(m.combo===2||m.combo===5)
    let amount=hit.damage*stats.damage
    if(shatter){
     amount+=18*stats.spell.r;a.chill=0
@@ -50,15 +51,17 @@ function swordStrike(){
   }
   else{a.hp=max(0,a.hp-(m.heavy?2+Math.round(m.charge*4):m.combo===2?3:2));a.stun=.24;a.flash=.13;a.dead=.43}
   if(big){
-   broke=hit.breaks&&wasGuarded;blocked=hit.blocked
-   g.guard=hit.breaks?0:g.guard+1;g.lastSword=now
+   broke=m.heavy&&hit.breaks&&wasGuarded;blocked=hit.blocked
+   g.guard=hit.breaks?0:min(6,g.guard+1);g.lastSword=now
+   if(broke&&!a.air&&a.hp){g.stagger64=1.85;stagger64(g);reaction60('破防')}
+   if(m.move==='execute'){burst(a.x,a.z,0xffdd83,3.4);g.shake=.22;reaction60('破势终结')}
   }
   if(!big&&g&&m.combo>0)a.lift=.6
   a.recoil={x:sin(dir)*hit.impulse,z:cos(dir)*hit.impulse}
   punch(a,before-a.hp,hit.tier,dir,false,hit.stop)
   landed=true
  }
- if(g)say34(!landed?'挥空':blocked?'格挡 · 蓄满重击破防':broke?'破防':m.heavy?'重击 · 破雪':['一式 · 斜斩','二式 · 回锋','三式 · 破冰'][m.combo],.42)
+ if(g)say34(!landed?'挥空':blocked?'格挡 · 蓄满重击破防':broke?'破防':cutNames64[m.move],.42)
 }
 function recoilStep(a,dt){
  const v=a.recoil

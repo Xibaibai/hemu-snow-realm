@@ -159,6 +159,7 @@ function fieldTick60(dt){
   f.pending=0;f.recover=now+1.8
   if(field60.inv>now||villageRide60?.air>.5||p.motion?.state==="roll"||p.motion?.y>floorAt(p.x,p.z)+.75)continue
   const damage=Math.round((9+f.zone*2)*gearStats().defense)
+  p.hurt64=1;p.hurtDir64=atan2(f.x-p.x,f.z-p.z)-p.face
   field60.hp-=damage;field60.inv=now+.85;field60.lastHit=now
   punch(p,damage,1,atan2(p.x-f.x,p.z-f.z),true,.04)
   if(field60.hp<=0){

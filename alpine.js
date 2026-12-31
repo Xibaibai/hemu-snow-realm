@@ -32,12 +32,7 @@ function snowMat(){
  diffuseColor.rgb*=.94+.12*driftNoise+grain*.10;
  `).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
  normal=normalize(normal+vec3(dFdx(grain),dFdy(grain),0.)*.16);
- `).replace('#include <opaque_fragment>',`
- vec2 uv=wp.xz*11.;
- float g=fract(52.982*fract(dot(floor(uv),vec2(.06711,.00584))));
- float flash=pow(max(0.,sin(g*134.+dot(normalize(cameraPosition-wp),vec3(21.,23.,18.)))),9.);
- outgoingLight+=vec3(.77,.9,1.)*smoothstep(.87,1.,g)*flash*(1.-smoothstep(.11,.36,length(fract(uv)-.5)))*2.4;
- #include <opaque_fragment>`)
+ `)
  }
  return m
 }
@@ -103,8 +98,8 @@ function renderAlpine(){
  if(size.x>960)size.multiplyScalar(scales39[quality39]).floor()
  if(!pass){
  let target=new T.WebGLRenderTarget(size.x,size.y,{depthTexture:new T.DepthTexture(size.x,size.y),samples:0})
- let mat=new T.ShaderMaterial({uniforms:{warp:{value:new T.Vector4(0,0,0,0)},pic:{value:target.texture},depthMap:{value:target.depthTexture},dims:{value:size},invProj:{value:new T.Matrix4()},camWorld:{value:new T.Matrix4()},fogTint:{value:scene.fog.color},fogAmount:{value:scene.fog.density},envTime:atmosphere.time,envSnow:atmosphere.snow},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
- varying vec2 v;uniform vec4 warp;uniform sampler2D pic,depthMap;uniform vec2 dims;uniform mat4 invProj,camWorld;uniform vec3 fogTint;uniform float fogAmount,envTime,envSnow;
+ let mat=new T.ShaderMaterial({uniforms:{warp:{value:new T.Vector4(0,0,0,0)},pic:{value:target.texture},depthMap:{value:target.depthTexture},dims:{value:size},invProj:{value:new T.Matrix4()},camWorld:{value:new T.Matrix4()},fogTint:{value:scene.fog.color},lightPhase64:{value:phase64},fast64:{value:false},envSun:atmosphere.sun,envTime:atmosphere.time,envSnow:atmosphere.snow},vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:`
+ varying vec2 v;uniform vec4 warp;uniform sampler2D pic,depthMap;uniform vec2 dims;uniform mat4 invProj,camWorld;uniform vec3 fogTint;uniform float envTime,envSnow;uniform vec3 envSun;uniform vec4 lightPhase64;uniform bool fast64;
  float dist(vec2 p){return .15/(1.-texture2D(depthMap,p).r*.999717);}
  void main(){
  vec2 src=v;
@@ -119,20 +114,29 @@ function renderAlpine(){
  vec3 c=texture2D(pic,src).rgb,b=vec3(0.);
  float z=dist(v),occ=0.;
  for(int i=0;i<5;i++){
+ if(fast64 && i>=3)break;
  float j=float(i)*2.;vec2 o=vec2(sin(j*2.4),cos(j*2.4))/dims;
  float diff=z-dist(v+o*(3.+.81*j));
  occ+=smoothstep(.09,.49,diff)*(1.-smoothstep(.52,2.,diff));
  vec3 t=texture2D(pic,v+o*(2.+j*1.5)).rgb;
  b+=t*smoothstep(.78,1.,max(max(t.r,t.g),t.b));}
- c=c*(1.-.092*occ)+b*.042;
+ float weight=fast64?1.5:1.;
+ c=c*(1.-.079*occ*weight)+b*.028*weight;
  float raw=texture2D(depthMap,v).r;
  if(raw<.9999){
   vec4 q=invProj*vec4(v*2.-1.,raw*2.-1.,1.);q/=q.w;
   vec3 world=(camWorld*q).xyz;float d=length(q.xyz);
-  float low=exp(-max(0.,world.y-1.5)*.17);
+  float low=exp(-max(0.,world.y-camWorld[3].y+4.)*.12);
   float drape=.63+.21*sin(world.x*.071+world.z*.049+envTime*.17)+.16*sin(world.z*.113-envTime*.11);
-  float mist=(1.-exp(-d*.009))*low*drape*(.12+envSnow*.18);
-  c=mix(c,fogTint,mist);
+  float mist=smoothstep(12.,118.,d)*low*drape*(.23+envSnow*.19);
+  float scatter=fast64?0.:pow(max(0.,dot(normalize(world-camWorld[3].xyz),envSun)),5.);
+  vec3 haze=fogTint+mix(vec3(.13,.12,.09),vec3(.37,.14,.045),lightPhase64.x)*scatter*lightPhase64.z*(1.-lightPhase64.y);
+  c=mix(c,haze,mist+scatter*.085*smoothstep(9.,75.,d));
+  // Keep shaded snow cool and highlights warm without tinting dark silhouettes.
+  float luma=dot(c,vec3(.25,.62,.13));
+  float shade=smoothstep(.04,.16,luma)*(1.-smoothstep(.22,.54,luma));
+  c*=1.+shade*vec3(-.074,.002,.084)*lightPhase64.z;
+  c+=smoothstep(.4,.92,luma)*vec3(.055,.019,.003)*lightPhase64.x;
  }
  c=mix(vec3(dot(c,vec3(.25,.62,.13))),c,1.092);
  c*=1.045-.43*dot(v-.5,v-.5);
@@ -143,7 +147,7 @@ function renderAlpine(){
  pass={quad,target}
  }
  pass.quad.material.uniforms.dims.value.copy(size);pass.target.setSize(size.x,size.y)
- let u=pass.quad.material.uniforms;u.invProj.value.copy(cam.projectionMatrixInverse);u.camWorld.value.copy(cam.matrixWorld);u.fogAmount.value=scene.fog.density
+ let u=pass.quad.material.uniforms;u.fast64.value=quality39===1;u.invProj.value.copy(cam.projectionMatrixInverse);u.camWorld.value.copy(cam.matrixWorld)
  const warp=u.warp.value;warp.z=0
  for(let j=elements.length-1;j>=0;j--){
   const e=elements[j],fire=e.k==='f'

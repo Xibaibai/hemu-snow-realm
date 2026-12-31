@@ -12,7 +12,7 @@ import {createSnowRenderer} from './snow-render.js'
 import {traction} from './traction.js'
 import {createVillagePhysics} from './village-physics.js'
 import {createHits} from './hit-feedback.js'
-import {swordAction,advanceSword,swordContact} from './sword.js'
+import {swordAction,advanceSword,swordContact,selectSword64,defense64,canExecute64,incomingAngle64} from './sword.js'
 import {isTouch,initTouch} from './touch.js'
 import atlas42 from './hemumap.json'
 import {landmarkModel} from './landmarks.js'
@@ -37,7 +37,7 @@ import slash from './Slash.wav'
 const {PI,sin,cos,hypot,atan2,abs,max,min}=Math,rand=rng(89),V=vec,A=PI/2
 const showcase=location.hash==='#spells',practice=showcase||location.hash==='#practice'
 const nature=createNature((x,z)=>height(x,z)-limit((8.2-riverAt(x,z))*.62,0,1.2))
-const snowRender=createSnowRenderer(T,nature)
+const snowRender=createSnowRenderer(T,nature,isTouch)
 let naturalIce,villagePhysics,simReady=false,lastSave=0
 const scene=new T.Scene,cam=new T.PerspectiveCamera(34,1,.15,125),r=new T.WebGLRenderer({canvas:document.querySelector('canvas'),antialias:false,preserveDrawingBuffer:!!window.capture})
 r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
@@ -187,8 +187,8 @@ function cast(k){
  if(battle||ride||lift||contest||villageRide60||controller61?.busy()||p.motion&&!p.motion.grounded||cool>0||p.fallen||p.action?.charging||p.action?.heavy)return
  const melee=k==='j'||k==='l'
  if(melee){
-  freeCombo=now-lastFreeSwing<.88?(freeCombo+1)%3:0;lastFreeSwing=now
-  p.action=swordAction(freeCombo,k==='l')
+  freeCombo=now-lastFreeSwing<.92?(freeCombo+1)%6:0;lastFreeSwing=k==='l'?-2:now
+  p.action=selectSword64(freeCombo,keys,false,false,k==='l')
   cool=p.action.duration/gearStats().attack
  }else{
  if(k!=='j')mode=k
@@ -335,6 +335,10 @@ function step(dt){
  }
  combatFeedback(dt)
  if(battle?.end)return
+ if(battle?.slow64>0){
+  const slow=min(dt,battle.slow64)
+  battle.slow64-=slow;dt-=slow*.6
+ }
  const stop=battle?battle.freeze:outsideStop
  if(stop>0){
   let gap=min(dt,stop)
@@ -342,7 +346,7 @@ function step(dt){
   dt-=gap
   if(dt<.00001)return
  }
- now+=dt;cool-=dt;track(dt);if(battle)fight(dt)
+ now+=dt;cool-=dt;defenseTick64(dt);track(dt);if(battle)fight(dt)
  else if(!p.action&&keys.has('j')&&cool<=0)cast('j')
  let x=+keys.has('d')-keys.has('a'),z=+keys.has('s')-keys.has('w'),l=(keys.has('shift')?8.2:5.4)/max(1,hypot(x,z)),s=sin(angle),c=cos(angle)
  const walking=!battle&&!contest&&!ride&&!lift&&!villageRide60
@@ -355,12 +359,14 @@ function step(dt){
  if(footing.started){toast('脚下一滑！冰面上慢行，缓慢转向');nature.track(p.x,p.z,.43,1)}
  if(footing.fallen){x=z=0;l=0}
  if(lift||ride||contest||villageRide60||battle&&(battle.end||p.down||p.roll)){x=z=0;l=0}let m=p.action
+ if(p.block64)l*=.36
  let contact=false
  if(m){l*=m.charging?.18:.32;contact=tickAction(m,dt)}
  if(villageRide60)villageRide60.slash=p.action?.mounted?limit(p.action.age/p.action.duration,.001,1):0
  if(m?.advance&&!villageRide60){
  let t=min(1,m.age/m.hit),dist=m.advance*t*t*(3-2*t),delta=dist-(m.moved||0)
- let ax=p.x+sin(p.face)*delta,az=p.z+cos(p.face)*delta;if(battle?.open)movePlayer63(ax-p.x,az-p.z);else if(onFoot?world61.canStand(ax,az,p.motion.y):ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
+ const bearing=m.side?angle+m.side*PI/2:p.face
+ let ax=p.x+sin(bearing)*delta,az=p.z+cos(bearing)*delta;if(battle?.open)movePlayer63(ax-p.x,az-p.z);else if(onFoot?world61.canStand(ax,az,p.motion.y):ok(ax,az)){p.x=ax;p.z=az}m.moved=dist
  }
  if(contact){swordStrike();if(!battle)hitWild60('j',m)}
  const {windX,windZ}=nature.air
@@ -385,7 +391,7 @@ function step(dt){
   let drag=1-Math.exp(-dt*min(5,wet*5)),flow=riverX(p.z+.5)-riverX(p.z-.5)
   p.vx+=(flow*.42-p.vx)*drag;p.vz+=(.42+nature.rise*3-p.vz)*drag
  }
- if(!m&&(x||z))p.face=atan2(p.vx,p.vz)
+ if(!m&&!p.block64&&(x||z))p.face=atan2(p.vx,p.vz)
  if(battle&&onIce(p)) {p.vx=p.vx*.35+(battle.slideX||0)*.65;p.vz=p.vz*.35+(battle.slideZ||0)*.65}
  if(battle){battle.slideX=p.vx;battle.slideZ=p.vz}
  if(battle?.open)movePlayer63(p.vx*dt,p.vz*dt)
@@ -465,6 +471,7 @@ async function init(){
  function draw(dt){
   step(dt)
   if(touchUpdate)touchUpdate(battle?.end?'end':battle?.pause?'pause':battle&&!villageRide60?'fight':contest?(contest.wild?'wild':'ski'):villageRide60?(villageRide60.air?'boardAir':'board'):ride?'ride':lift?'lift':controller61.hanging()?'hang':p.motion&&!p.motion.grounded?'air':ledgeHint61?'ledge':$('hint').textContent.startsWith('乘 ')?'bus':'walk')
+  snowRender.contacts(p,battle,animals,wildFoes60,watchers60,!!(ride||lift),sun.intensity)
   snowRender.update(p.x,p.z);renderAlpine()
  }
  draw(.016)

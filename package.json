@@ -1,6 +1,6 @@
 {
   "name": "hemu-snow-realm",
-  "version": "6.3.0",
+  "version": "6.4.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,8 +8,8 @@
     "dev": "node build.mjs && node serve.mjs",
     "build": "node prepare-map.mjs && node build.mjs",
     "test": "npm run build && npm run test:unit && npm run test:browser",
-    "test:unit": "node water-test.mjs && node --test board-motion.test.mjs tactics63.test.mjs dragon63.test.mjs destruction63.test.mjs freeride-physics.test.mjs freeride-tricks.test.mjs freeride-effects.test.mjs camera-effects.test.mjs character-controller.test.mjs collision-world.test.mjs motion61.test.mjs secondary-motion.test.mjs sword.test.mjs nature.test.mjs traction.test.mjs water-navigation.test.mjs river-quest.test.mjs",
-    "test:browser": "node movement-test.cjs && node freeride-test.cjs && node adventure-test.cjs && node mountain-test.cjs && node combat60-test.cjs && node wilderness-test.cjs && node spell-test.cjs && node sword-test.cjs && node nature-test.cjs && node mobile-test.cjs && node winter-art-test.cjs && node water-browser.cjs && node access-test.cjs && node atlas-test.cjs && node ice-test.cjs && node element-test.cjs && node life-test.cjs && node trip.cjs && node settings-test.cjs && node river-quest-browser.cjs",
+    "test:unit": "node water-test.mjs && node --test sword64.test.mjs hero-poses64.test.mjs beast-poses64.test.mjs boss64.test.mjs snow64.test.mjs light64.test.mjs board-motion.test.mjs tactics63.test.mjs dragon63.test.mjs destruction63.test.mjs freeride-physics.test.mjs freeride-tricks.test.mjs freeride-effects.test.mjs camera-effects.test.mjs character-controller.test.mjs collision-world.test.mjs motion61.test.mjs secondary-motion.test.mjs sword.test.mjs nature.test.mjs traction.test.mjs water-navigation.test.mjs river-quest.test.mjs",
+    "test:browser": "node movement-test.cjs && node freeride-test.cjs && node adventure-test.cjs && node mountain-test.cjs && node combat60-test.cjs && node wilderness-test.cjs && node spell-test.cjs && node sword-test.cjs && node combat64-test.cjs && node nature-test.cjs && node mobile-test.cjs && node winter-art-test.cjs && node water-browser.cjs && node access-test.cjs && node atlas-test.cjs && node ice-test.cjs && node element-test.cjs && node life-test.cjs && node trip.cjs && node settings-test.cjs && node river-quest-browser.cjs",
     "bench": "npm run build && node performance-test.cjs"
   },
   "dependencies": {
